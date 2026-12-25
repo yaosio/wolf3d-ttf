@@ -7,7 +7,7 @@ const display=document.querySelector('#raster');
 const caption=document.querySelector('#renderer-status');
 const input=document.querySelector('#try');
 const ft=await initFreeType();
-const face=ft.newFace(new Uint8Array(await (await fetch('./sadie-demo.ttf?v=8')).arrayBuffer()));
+const face=ft.newFace(new Uint8Array(await (await fetch('./sadie-demo.ttf?v=9')).arrayBuffer()));
 const rendererLabel='FreeType '+ft.version().join('.')+' • native TTF bytecode • bitmap transport only';
 caption.textContent=rendererLabel;
 const ctx=display.getContext('2d');
@@ -54,17 +54,19 @@ document.querySelector('#resume').addEventListener('click',()=>{manual='';manual
 document.querySelector('#native-mode').addEventListener('click',()=>{stage.classList.toggle('native');});
 document.querySelectorAll('[data-effect]').forEach(b=>b.addEventListener('click',()=>{manual=String.fromCharCode(Number(b.dataset.effect));manualLive=true;manualStart=performance.now();last='';}));
 function tick(now){
-  const t=(now-start)%40000;
+  const t=(now-start)%49000;
   let ch=manual,phase=manualLive?((now-manualStart)%5000)/5000:0;
   if(!ch){
-    if(t<9000){ch='\uE107';phase=t/9000;}
-    else if(t<14000){ch='\uE100';phase=(t-9000)/5000;}
-    else if(t<18000){ch='\uE101';phase=(t-14000)/4000;}
-    else if(t<23000){ch='\uE102';phase=(t-18000)/5000;}
-    else if(t<27000){ch='\uE105';phase=(t-23000)/4000;}
-    else if(t<31000){ch='\uE104';phase=(t-27000)/4000;}
-    else if(t<35000){ch='\uE103';phase=(t-31000)/4000;}
-    else {ch='\uE106';phase=(t-35000)/5000;}
+    if(t<4000){ch='\uE108';phase=t/4000;}
+    else if(t<9000){ch='\uE109';phase=(t-4000)/5000;}
+    else if(t<18000){ch='\uE107';phase=(t-9000)/9000;}
+    else if(t<23000){ch='\uE100';phase=(t-18000)/5000;}
+    else if(t<27000){ch='\uE101';phase=(t-23000)/4000;}
+    else if(t<32000){ch='\uE102';phase=(t-27000)/5000;}
+    else if(t<36000){ch='\uE105';phase=(t-32000)/4000;}
+    else if(t<40000){ch='\uE104';phase=(t-36000)/4000;}
+    else if(t<44000){ch='\uE103';phase=(t-40000)/4000;}
+    else {ch='\uE106';phase=(t-44000)/5000;}
   }
   stage.classList.toggle('playing',!!ch);
   const key=ch+':'+Math.floor(phase*1024);

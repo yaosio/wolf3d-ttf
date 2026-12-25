@@ -502,19 +502,93 @@ for j in range(16):
         for k,sign in enumerate(signs):a+=push(k)+(scale(r(4),64) if sign else push(0))+op('SCFS')
     a+=op('EIF');g.program=make_program(a)
     name=f'fade{j}';glyphs[name]=g;colr['liveCart'].append((name,26+len(cart_groups)+j))
+# Original cinematic parody title cards, with open-license serif lettering.
+# No game logo, texture, soundtrack, or other game asset is imported.
+from fontTools.ttLib import TTFont
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.pens.transformPen import TransformPen
+src=TTFont(Path(__file__).parent/'assets'/'title-typeface.ttf')
+sg=src.getGlyphSet();cmap=src.getBestCmap();metrics=src['hmtx'].metrics
+def type_to(p,text,width,y,dx=0,dy=0,tracking=0):
+    seq=[cmap[ord(c)] for c in text]
+    adv=sum(metrics[g][0] for g in seq)+tracking*(len(seq)-1)
+    scale_=width/adv;left=(1024-width)/2+dx
+    for gn in seq:
+        rec=DecomposingRecordingPen(sg);sg[gn].draw(rec)
+        rec.replay(TransformPen(p,(scale_,0,0,scale_,left,y+dy)))
+        left+=scale_*(metrics[gn][0]+tracking)
+def polygon(p,*q):
+    p.moveTo(q[0])
+    for xy in q[1:]:p.lineTo(xy)
+    p.closePath()
+def rule(p,x0,x1,y,t):
+    polygon(p,(x0,y),(x1,y),(x1,y+t),(x0,y+t))
+def studio_text():
+    p=TTGlyphPen(None);type_to(p,"BETHESDA",740,570,tracking=100);type_to(p,"GAME STUDIOS",660,430,tracking=180);type_to(p,"PRESENTS",380,305,tracking=240);type_to(p,"UNOFFICIAL FONT PARODY",440,165,tracking=130)
+    return p.glyph()
+def studio_lines():
+    p=TTGlyphPen(None);rule(p,170,854,510,3);rule(p,273,751,375,2)
+    for x in (157,867):polygon(p,(x,510),(x+9,519),(x+18,510),(x+9,501))
+    return p.glyph()
+def special_title(shadow=False):
+    p=TTGlyphPen(None);type_to(p,"SKYRIM",860,405,dx=5 if shadow else 0,dy=-7 if shadow else 0,tracking=120);return p.glyph()
+def special_subtitle():
+    p=TTGlyphPen(None);type_to(p,"SPECIAL FONT EDITION",850,275,tracking=160)
+    rule(p,210,814,341,4);rule(p,315,709,244,2)
+    for x in (195,814):polygon(p,(x,342),(x+7,351),(x+14,342),(x+7,333))
+    return p.glyph()
+def crest_dark():
+    p=TTGlyphPen(None)
+    # Ornamental diamond shield surrounding an original mountain emblem.
+    polygon(p,(512,925),(674,765),(512,605),(350,765))
+    polygon(p,(512,890),(384,765),(512,638),(640,765))
+    return p.glyph()
+def crest_metal():
+    p=TTGlyphPen(None)
+    polygon(p,(512,919),(664,765),(512,611),(360,765))
+    polygon(p,(512,900),(380,765),(512,630),(644,765))
+    return p.glyph()
+def crest_peak():
+    p=TTGlyphPen(None)
+    polygon(p,(407,711),(485,841),(509,806),(543,862),(620,711))
+    polygon(p,(485,841),(507,807),(496,814),(485,805),(473,816))
+    polygon(p,(543,862),(581,791),(561,806),(549,794),(532,818))
+    for x in (420,600):polygon(p,(x,693),(x+12,693),(x+6,706))
+    return p.glyph()
+glyphs.update({"studioText":studio_text(),"studioLines":studio_lines(),
+ "titleShadow":special_title(True),"titleMain":special_title(False),
+ "titleSubtitle":special_subtitle(),"crestDark":crest_dark(),"crestMetal":crest_metal(),"crestPeak":crest_peak()})
+title_base=26+len(cart_groups)+16
+studio_layers=[("studioText",title_base),("studioLines",title_base+2)]
+skyrim_layers=[("crestDark",title_base+1),("crestMetal",title_base+2),("crestPeak",title_base),("titleShadow",title_base+1),("titleMain",title_base),("titleSubtitle",title_base+3)]
+for name,layers in (("liveStudio",studio_layers),("liveSkyrim",skyrim_layers),("studioPreview",studio_layers),("skyrimPreview",skyrim_layers)):
+    glyphs[name]=TTGlyphPen(None).glyph();colr[name]=list(layers)
+# A pulse fade in and out for both title cards. Reuse the cart's palette alpha.
+for j in range(16):
+    p=TTGlyphPen(None);p.moveTo((0,0));p.lineTo((1,0));p.lineTo((1,1));p.lineTo((0,1));p.closePath();g=p.glyph()
+    a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)+set_(4,op('MPPEM'))
+    a+=set_(18,r(18)+sub(push(16384),r(18))+op('MIN'))
+    low=round(16384*.24*j/16);high=round(16384*.24*(j+1)/16)
+    a+=r(18)+push(low)+op('GTEQ')+r(18)+push(high)+op('LT')+op('AND')+op('IF')
+    for i,signs in ((1,(0,1,1,0)),(0,(0,0,1,1))):
+        a+=[f'SVTCA[{i}]']
+        for k,sign in enumerate(signs):a+=push(k)+(scale(r(4),64) if sign else push(0))+op('SCFS')
+    a+=op('EIF');g.program=make_program(a);name=f'titleFade{j}';glyphs[name]=g
+    for target in ("liveStudio","liveSkyrim"):colr[target].append((name,26+len(cart_groups)+j))
 names=list(glyphs)
 fb=FontBuilder(1024,isTTF=True)
 fb.setupGlyphOrder(names)
-fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'cartPreview'})
+fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'cartPreview',0xE108:'liveStudio',0xE109:'liveSkyrim',ord('#'):'studioPreview',ord('$'):'skyrimPreview'})
 fb.setupGlyf(glyphs)
 from fontTools.colorLib.builder import buildCOLR,buildCPAL
 fb.font['COLR']=buildCOLR(colr,version=0,glyphMap=fb.font.getReverseGlyphMap())
 palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB','#0E5782','#7CF4F5','#9C1979','#FF98D8','#AF6E0E','#FFDA75','#536B9B','#ECF4FF','#B5CCD8','#304D3D','#97866D','#684D32','#274F3E','#518D5A','#573B26','#A77B4C','#37343E','#4C586C','#758DA2','#E1B78C','#705037','#302C31','#FFF7CB']
 def rgba(h):return tuple(int(h[i:i+2],16)/255 for i in (1,3,5))+(1,)
-fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]+[(0,0,0,1-j/16) for j in range(16)]])
-fb.setupHorizontalMetrics({n:(1024,0) for n in names})
+fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]+[(0,0,0,1-j/16) for j in range(16)]+[rgba(h) for h in ('#E5F1F7','#273142','#B1C8DC','#E4BE77')]])
+fixed={n for n in ("studioText","studioLines","titleShadow","titleMain","titleSubtitle","crestDark","crestMetal","crestPeak")}
+fb.setupHorizontalMetrics({n:(1024,fb.font['glyf'][n].xMin if n in fixed else 0) for n in names})
 fb.setupHorizontalHeader(ascent=1024,descent=0)
-fb.setupNameTable({'familyName':'Sadie Demoscene','styleName':'Regular','uniqueFontIdentifier':'SadieDemosceneNative1','fullName':'Sadie Demoscene','psName':'SadieDemoscene'})
+fb.setupNameTable({'familyName':'Sadie Demoscene','styleName':'Regular','uniqueFontIdentifier':'SadieDemosceneNative1','fullName':'Sadie Demoscene','psName':'SadieDemoscene','copyright':'Title lettering derived from DejaVu Serif, copyright (c) 2003 Bitstream, Inc. DejaVu changes public domain. See DEJAVU-LICENSE.txt.','licenseDescription':(Path(__file__).parent/'assets'/'DEJAVU-LICENSE.txt').read_text().split('Files: debian/*')[0]})
 fb.setupOS2(sTypoAscender=1024,sTypoDescender=0,usWinAscent=1024,usWinDescent=0)
 fb.setupPost()
 fb.setupFvar(axes=[('TIME',0,0,1,'Time')],instances=[])

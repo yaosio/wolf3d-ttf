@@ -42,6 +42,7 @@ out=ROOT/'offline';out.mkdir(exist_ok=True)
 with zipfile.ZipFile(DIST/'sadie-demo-offline.zip','w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     z.write(out/'sadie-demo.html','sadie-demo.html')
     z.write(DIST/'sadie-demo.ttf','sadie-demo.ttf')
+    z.write(ROOT/'assets'/'DEJAVU-LICENSE.txt','licenses/DEJAVU-LICENSE.txt')
     z.write(VENDOR/'LICENSE','licenses/FreeType-WASM-wrapper-MIT.txt')
     for p in (VENDOR/'dist/licenses').glob('*'):z.write(p,'licenses/'+p.name)
     z.writestr('README.txt','Open sadie-demo.html in your browser. No server or internet required for playback. The original native program is sadie-demo.ttf. The bundled FreeType interpreter rasterizes the font. Source: https://github.com/yaosio/wolf3d-ttf\n')

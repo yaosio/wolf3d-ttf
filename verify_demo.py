@@ -44,3 +44,13 @@ for ch in "Aa1!*/%@"+chr(0xe01f):
     f.load_char(ch,native|freetype.FT_LOAD_COLOR|freetype.FT_LOAD_RENDER)
     assert f.glyph.bitmap.pixel_mode==7, 'Expected native COLR bitmap'
 print("Native TrueType verified; sha256",hashlib.sha256(P.read_bytes()).hexdigest())
+for ch in ("\ue108","\ue109"):
+    light=[]
+    for phase in (0,.1,.5,.9,.999):
+        f.set_var_design_coords([phase])
+        f.load_char(ch,native|freetype.FT_LOAD_COLOR|freetype.FT_LOAD_RENDER)
+        b=f.glyph.bitmap
+        assert b.pixel_mode==7
+        light.append(sum(v for i,v in enumerate(b.buffer) if i%4!=3))
+    assert light[0] < light[1] < light[2] and light[4] < light[3] < light[2]
+    print(hex(ord(ch)),"native fade in / fade out verified")
