@@ -4,7 +4,7 @@ interpreter evaluates geometry, depth slices, clipping and particle motion.
 """
 from math import sin,cos,pi,tau
 from collections import defaultdict
-from cinematic_models import town,dragon,burning_town,escape,quad,tri,box
+from cinematic_models import town,houses,dragon,burning_town,escape,quad,tri,box
 # t, eye x, eye y, eye z, yaw degrees, pitch degrees, cart z.
 # Eye stays INSIDE the cart's 176x292 world footprint until the dismount.
 # Before turning it faces across the cart; then it turns forward while seated.
@@ -40,7 +40,7 @@ def continuous(cart_groups,palette):
     for i,(name,motion,qs) in enumerate(cart_groups):
         if name in ('mountain','snow','snowShade'):
             add('forest'+name,'background',palette[i],[rot(q) for q in qs])
-    for name,motion,col,qs in town():
+    for name,motion,col,qs in town(include_houses=False):
         if name in ('mountain','snow'):
             add('town'+name,'background',col,[tuple((x,y,z+1350) for x,y,z in q) for q in qs])
     hills=[]
@@ -62,9 +62,13 @@ def continuous(cart_groups,palette):
         if name in ('bark','pineDark','pineLight'):
             for k,q in chunks([rot(q) for q in qs],lambda q:(int(centroid(q,0)//180),int(centroid(q,2)//850))):
                 add(f'forest{name}-{k[0]}-{k[1]}','world',palette[i],q)
-    # Complete boxes for the gate and houses, with the depth bands deciding
-    # visibility. Each side of each house exists in the mesh at all times.
-    for name,motion,col,qs in town():
+    # Buildings have closed convex wall bodies, and all materials are grouped
+    # together per house in stable far-to-near object order within each slice.
+    # This prevents a far house's shadow/trim layer painting over a near wall.
+    for name,motion,col,qs in houses():add(name,motion,col,qs)
+    # Gate and people are separate objects. Draw the gate after distant houses
+    # at equal depth, never as interleaved global town materials.
+    for name,motion,col,qs in town(include_houses=False):
         if name in ('mountain','snow','ground','street'):continue
         for k,q in chunks(qs,lambda q:(int(centroid(q,2)//510),0)):
             add(f'town{name}-{k[0]}-{k[1]}','world',col,q)

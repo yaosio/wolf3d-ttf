@@ -5,7 +5,7 @@ All artwork, models, native font programs and the parody title design are
 original (with openly licensed DejaVu Serif for lettering). No original game
 assets, screenshots, or game soundtrack are included.
 
-[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=15) ·
+[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=16) ·
 [Download the actual native TrueType font](dist/skyrim-cinematic.ttf) ·
 [Download the offline ZIP](dist/sadie-demo-offline.zip) (unzip and open the HTML)
 
@@ -38,6 +38,7 @@ python make_demo.py
 python make_cinematic.py
 python verify_cinematic.py
 python verify_visibility.py
+python verify_houses.py
 npm install
 python make_offline.py
 ```
@@ -46,9 +47,9 @@ python make_offline.py
 experiments (text/torus/city/plasma/stars/tunnel/cube), and the separate
 `make_cinematic.py` extracts only the cinematic characters and required
 color layers. The previous research demo is preserved in Git history.
-`cinematic_models.py` contains object-space 3D meshes, never projected frames. `continuous_models.py` connects all the action in one coordinate system with a continuous shape-preserving native-interpolated camera track. The camera stays inside the cart until the dismount. The village houses have closed walls, street-facing windows and timber details, and the road extends through the gate.
+`cinematic_models.py` contains object-space 3D meshes, never projected frames. `continuous_models.py` connects all the action in one coordinate system with a continuous shape-preserving native-interpolated camera track. The camera stays inside the cart until the dismount. The village houses are closed convex bodies, with separately ordered house-local roof, siding, windows, and trim materials rather than global checker-shaded wall layers. The road extends through the gate.
 
-`native_clip.py` implements a native camera-space polygon clipper: a quad is clipped against all six view/depth planes, then projected. Seven far-to-near depth bands are computed by the font, reducing incorrect painter's-order overlaps. This is depth-slab rendering, not a full per-pixel Z-buffer; faces within the same slab can still overlap approximately. `visibility.py` creates a conservative object-space visibility index: the 24 draw-list characters omit only layers bounded outside the camera frustum/depth interval. All use the **same uninterrupted global Time axis**; choosing the next draw-list character does not change the scene, camera or pixel calculations. The full unfiltered glyph U+E10F is available as an independent reference. Native bounding-sphere rejection and a fast-path for unclipped faces reduce the interpreter work. `verify_visibility.py` checks draw-list output against the full native scene.
+`native_clip.py` implements a native camera-space polygon clipper: a quad is clipped against all six view/depth planes, then projected. Eleven far-to-near depth bands are computed by the font, reducing incorrect painter's-order overlaps. This is depth-slab rendering, not a full per-pixel Z-buffer; faces within the same slab can still overlap approximately. `visibility.py` creates a conservative object-space visibility index: the 24 draw-list characters omit only layers bounded outside the camera frustum/depth interval. All use the **same uninterrupted global Time axis**; choosing the next draw-list character does not change the scene, camera or pixel calculations. The full unfiltered glyph U+E10F is available as an independent reference. Native bounding-sphere rejection and a fast-path for unclipped faces reduce the interpreter work. A shared camera setup function uses a pose cache in the native prep program, with a safe native-interpolation fallback if the Time axis changes. `verify_visibility.py` checks draw-list output against the full native scene.
 `verify_cinematic.py` independently checks pixel-identical native FreeType
 renders of the development font and public subset at many Time-axis values.
 
@@ -56,7 +57,7 @@ Title lettering derives from DejaVu Serif; the stamp lettering from DejaVu Sans 
 Ending art is an original generated parody illustration, vectorized into font
 outlines from assets/ending-art-indexed.png.
 
-The earlier one-take edition (before native view clipping and depth bands) averaged 29.43 ms at 160 px, 30.61 ms at 256 px, and 40.85 ms at 480 px in stock FreeType WASM on the cloud test CPU. The new renderer performs considerably more work for correct perspective and occlusion, and uses a conservative visibility index, native bounding-sphere culling and a clipping fast path to keep rendering tractable. The new optimized native renderer matched all 216 tested frames (72 per resolution at 160, 256 and 480 px) pixel-for-pixel against the unoptimized depth-band implementation. Mean native CPU time in that comparison fell from 91.34 ms to 55.57 ms. Current stock WASM averages for the continuous shot: 43.28 ms at 160 px, 51.20 ms at 256 px and 79.63 ms at 480 px, on the cloud test CPU, excluding bitmap transport. Actual mobile speed varies. Each projectile follows native velocity and gravitational acceleration, grows with age, and shrinks to an ember on contacting the ground. This is analytical particle motion, not a general rigid-body collision engine.
+The earlier one-take edition (before native view clipping and depth bands) averaged 29.43 ms at 160 px, 30.61 ms at 256 px, and 40.85 ms at 480 px in stock FreeType WASM on the cloud test CPU. The new renderer performs considerably more work for correct perspective and occlusion, and uses a conservative visibility index, native bounding-sphere culling and a clipping fast path to keep rendering tractable. The new optimized native renderer matched all 216 tested frames (72 per resolution at 160, 256 and 480 px) pixel-for-pixel against the unoptimized depth-band implementation. Mean native CPU time in that comparison fell from 91.34 ms to 55.57 ms. The seven-band v14 edition averaged 43.28 ms at 160 px, 51.20 ms at 256 px and 79.63 ms at 480 px, on the cloud test CPU, excluding bitmap transport. The eleven-band v16 town has eight separately ordered houses; `verify_houses.py` checked all 12 edges of each six-face body and their outward winding. The new shared camera implementation matched 216 render comparisons pixel-for-pixel and reduced the v16 font from 1,548,492 to 1,295,536 bytes. The final v16 continuous scene averages 52.81 ms at 160 px, 61.03 ms at 256 px, and 97.14 ms at 480 px in the same stock WASM benchmark; actual mobile speed varies. Each projectile follows native velocity and gravitational acceleration, grows with age, and shrinks to an ember on contacting the ground. This is analytical particle motion, not a general rigid-body collision engine.
 
 Previous multi-scene edition performance: 840 stock FreeType WASM scene loads across 160, 256 and 480 px (40 phase values for each of seven scenes at each resolution) had zero rejected glyphs. At 256 px on the cloud runtime the moving scenes took about 9–24 ms per glyph, while the 64-layer still end card was about 47 ms. The player displays each of the sixteen native fade steps once, then retains the actual rendered end-card bitmap, avoiding unnecessary repeated rasterization. This is clock scheduling and display caching only; the font computes all fades. See experiments/benchmark_cinematic_wasm.mjs.
 

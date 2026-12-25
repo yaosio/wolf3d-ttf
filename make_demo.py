@@ -671,6 +671,16 @@ f+=set_(6191,add(r(6190),r(19)))
 f+=set_(6192,add(r(19),push(1))+r(6190)+op('ADD'))
 f+=add(r(6191)+op('RS'),mul(sub(r(6192)+op('RS'),r(6191)+op('RS')),r(6193)))+op('ENDF')
 def pose_value(i):return push(pose_base+pose_stride*i,pose_fn)+op('CALL')
+# One shared camera setup routine, entered only for a live layer. This
+# replaces duplicated setup instructions in thousands of material glyphs.
+camera_fn=pose_fn+1
+f+=push(camera_fn)+op('FDEF')+set_(19,mul(r(18)+op('FLOOR'),push(1)))+set_(6193,sub(r(18),r(18)+op('FLOOR')))
+pose_slots=((1556,0),(1557,1),(1558,2),(0,3),(1,4),(2,5),(3,6),(6199,7))
+f+=r(6380)+r(18)+op('EQ')+op('IF')
+for i,j in pose_slots:f+=set_(i,r(6381+j))
+f+=op('ELSE')
+for i,j in pose_slots:f+=set_(i,pose_value(j))
+f+=op('EIF')+set_(17,push(320))+set_(3495,push(0))+set_(3510,push(0))+op('ENDF')
 # Invisible placeholder for the caption, even after native dialogue ends.
 from fontTools.ttLib.tables._g_l_y_f import Glyph,GlyphCoordinates
 from array import array
@@ -682,15 +692,13 @@ def continuous_glyph(motion,quads,lo,hi,near=28,far=6000):
     else:fn=scene_meshes[True,tuple(quads)];base=f'meshScene{fn}'
     p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
     a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
-    a+=set_(19,mul(r(18)+op('FLOOR'),push(1)))+set_(6193,sub(r(18),r(18)+op('FLOOR')))
     a+=r(18)+push(round(lo*16384))+op('GTEQ')+r(18)+push(round(hi*16384))+op('LTEQ')+op('AND')+op('IF')
-    for i,j in ((1556,0),(1557,1),(1558,2),(0,3),(1,4),(2,5),(3,6)):a+=set_(i,pose_value(j))
-    a+=set_(17,push(320))+set_(3495,push(0))+set_(3510,push(0))+set_(6221,push(near))+set_(6222,push(far))
+    a+=push(camera_fn)+op('CALL')+set_(6221,push(near))+set_(6222,push(far))
     if motion=='caption':
         for i,v in ((1556,0),(1557,0),(1558,0),(0,64),(1,0),(2,64),(3,0),(17,0)):a+=set_(i,push(v))
     if motion=='cart':
         for i,v in ((3510,1),(3511,64),(3512,0),(3513,0),(3514,0),(3516,64)):a+=set_(i,push(v))
-        a+=set_(3515,pose_value(7))+set_(3513,mul(sub(r(18),push(5400))+push(0)+op('MAX'),push(3))+push(46)+op('MIN'))
+        a+=set_(3515,r(6199))+set_(3513,mul(sub(r(18),push(5400))+push(0)+op('MAX'),push(3))+push(46)+op('MIN'))
     if motion in ('dragon','wingL','wingR'):
         for i,v in ((3510,1),(3511,64),(3512,0),(3516,64)):a+=set_(i,push(v))
         # Fly overhead left to right; native time controls position and wing rotation.
@@ -783,9 +791,9 @@ for scene,models in cinematic_scenes.items():
             if color not in new_colors:new_colors[color]=scene_color_base+len(screen_palette);screen_palette.append(color)
             lname=f'{scene}.{tag}.{name}';glyphs[lname]=continuous_glyph(motion,quads,lo,hi,near,far);colr[scene].append((lname,new_colors[color]));visibility_layers.append((g,near,far,(lname,new_colors[color])))
         for i,g in enumerate(background):layer(g,28,6000,f'background{i}')
-        bounds=[28,85,160,290,510,900,1800,6000]
+        bounds=[28,60,105,165,240,340,470,660,930,1400,2200,6000]
         for z in reversed(range(len(bounds)-1)):
-            for i,g in enumerate(solid):layer(g,bounds[z],bounds[z+1]+2,f'z{z}_{i}')
+            for i,g in enumerate(solid):layer(g,bounds[z],bounds[z+1]+3,f'z{z}_{i}')
         for i,g in enumerate(captions):layer(g,28,6000,f'caption{i}')
         for j in range(16):
             # Native open/close fade on the continuous take, not a scene cut.
@@ -883,10 +891,14 @@ for i in range(256):
     pr+=set_(3600+i,push(round(64*cos(a))))+set_(3856+i,push(round(64*sin(a))))
 for i in range(258):
     for j,v in enumerate(continuous_pose(min(i,256)/256)):pr+=set_(pose_base+pose_stride*j+i,push(v))
+# Cache camera pose once when the native interpreter prepares the font at
+# the new Time axis. Reuse across hundreds of native color layers.
+pr+=op('GETVARIATION')+wr(6380)+set_(19,mul(r(6380)+op('FLOOR'),push(1)))+set_(6193,sub(r(6380),r(6380)+op('FLOOR')))
+for j in range(8):pr+=set_(6381+j,pose_value(j))
 prep=newTable('prep');prep.program=make_program(pr);fb.font['prep']=prep
 fb.setupMaxp()
 fp=newTable('fpgm');fp.program=make_program(f);fb.font['fpgm']=fp
-maxp=fb.font['maxp'];maxp.maxStackElements=128;maxp.maxStorage=6400;maxp.maxFunctionDefs=scene_first+len(scene_defs)+1;maxp.maxSizeOfInstructions=8192
+maxp=fb.font['maxp'];maxp.maxStackElements=128;maxp.maxStorage=6400;maxp.maxFunctionDefs=scene_first+len(scene_defs)+2;maxp.maxSizeOfInstructions=8192
 # Grid fitting on for all font sizes.
 from fontTools.ttLib.tables._g_a_s_p import table__g_a_s_p
 gasp=newTable('gasp');gasp.gaspRange={65535:0x000F};fb.font['gasp']=gasp

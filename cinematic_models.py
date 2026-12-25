@@ -27,7 +27,7 @@ def roof(x,y,z,w,d,h,roofGroup,dark):
     p=(x,y+h,z-d);q=(x,y+h,z+d)
     tri(roofGroup,a,p,b);tri(roofGroup,e,c,q)
     quad(roofGroup,a,e,q,p);quad(dark,b,p,q,c)
-def town(inside=False):
+def town(inside=False,include_houses=True):
     groups=[]
     def g(name,motion,color):
         arr=[];groups.append((name,motion,color,arr));return arr
@@ -65,7 +65,7 @@ def town(inside=False):
         box(side*235,95,458,20,45,3,flag)
         box(side*235,90,454,8,12,1,gold)
     # Village houses and square beyond the gate.
-    for j in range(4):
+    for j in range(4 if include_houses else 0):
         for side in (-1,1):
             x=side*(222+(j%2)*28);z=720+j*175
             box(x,-18,z,57,75,66,plaster,wood,2)
@@ -90,6 +90,46 @@ def town(inside=False):
         box(x,-48,z,12,32,9,people)
         box(x,-9,z,10,11,10,faces)
         box(x-8,-82,z,5,12,6,wood);box(x+8,-82,z,5,12,6,wood)
+    return groups
+def houses():
+    """Closed, individually ordered houses. No material-wide checkerboard
+    wall layers shared by different buildings. Thin trim has outward normals
+    and cannot show through a wall viewed from behind."""
+    groups=[]
+    for j in reversed(range(4)):
+        for side in (-1,1):
+            x=side*(222+(j%2)*28);z=720+j*175;tag=f'house{j}{"L" if side<0 else "R"}'
+            def g(part,col):
+                q=[];groups.append((tag+part,'world',col,q));return q
+            # Body is an actual closed convex box. Use distinct material
+            # only for the different outward normals, not checker fragments.
+            foundation=g('foundation','#6D706B');box(x,-85,z,59,10,68,foundation)
+            face=g('frontBack','#C1AD90' if j%2==0 else '#B5AC95');sidewall=g('sideWalls','#A59176' if j%2==0 else '#9D9983')
+            body=[];box(x,-16,z,57,72,66,body)
+            for q in body:
+                (sidewall if len({v[0] for v in q})==1 else face).append(q)
+            rooflight=g('roof','#754B45' if j%2==0 else '#65534B');roofshade=g('roofShade','#4B3434')
+            roof(x,56,z,68,77,58,rooflight,roofshade)
+            ridge=g('ridge','#A37C5B');box(x,114,z,4,3,78,ridge)
+            beams=g('beams','#544239');door=g('door','#6C4E36');window=g('windows','#405A72');mullion=g('mullions','#3C302A')
+            for sign in (-1,1):
+                zb=z+sign*67
+                for yy in (-70,9,49):decal(beams,'z',sign,x,yy,zb,57,3)
+                for dx in (-54,0,54):decal(beams,'z',sign,x+dx,-16,zb,3,72)
+                # Entrance on the forward-facing facade, contrasting lintel.
+                decal(door,'z',sign,x,-48,zb+sign*2,16,39)
+                decal(mullion,'z',sign,x,-10,zb+sign*3,18,3)
+                for dx in (-33,33):
+                    decal(beams,'z',sign,x+dx,17,zb+sign*2,12,16)
+                    decal(window,'z',sign,x+dx,17,zb+sign*4,9,12)
+                    decal(mullion,'z',sign,x+dx,17,zb+sign*5,1,12);decal(mullion,'z',sign,x+dx,17,zb+sign*5,9,1)
+                xb=x+sign*58
+                for yy in (-70,9,49):decal(beams,'x',sign,xb,yy,z,66,3)
+                for dz in (-63,0,63):decal(beams,'x',sign,xb,-16,z+dz,3,72)
+                for dz in (-29,29):
+                    decal(beams,'x',sign,xb+sign*2,17,z+dz,15,16)
+                    decal(window,'x',sign,xb+sign*4,17,z+dz,11,12)
+                    decal(mullion,'x',sign,xb+sign*5,17,z+dz,1,12);decal(mullion,'x',sign,xb+sign*5,17,z+dz,11,1)
     return groups
 def dragon():
     groups=[]
