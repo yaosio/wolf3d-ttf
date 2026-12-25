@@ -13,7 +13,7 @@ raw=native|freetype.FT_LOAD_NO_HINTING
 def coords(ch,flags):
     f.load_char(ch,flags)
     return tuple(f.glyph.outline.points)
-for chars in ('ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'):
+for chars in ('ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz',''.join(chr(0xe000+i) for i in range(32))):
     placeholders={coords(ch,raw) for ch in chars}
     assert len(placeholders)==1, "unhinted frames must contain identical geometry"
     t=time.perf_counter()
@@ -28,4 +28,7 @@ for chars in ('ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'):
         assert f.glyph.advance.x>0
     first=chars[0]
     assert coords(first,native)==coords(first,native)
+for ch in "Aa1"+chr(0xe01f):
+    f.load_char(ch,native|freetype.FT_LOAD_COLOR|freetype.FT_LOAD_RENDER)
+    assert f.glyph.bitmap.pixel_mode==7, 'Expected native COLR bitmap'
 print("Native TrueType verified; sha256",hashlib.sha256(P.read_bytes()).hexdigest())

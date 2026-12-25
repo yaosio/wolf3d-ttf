@@ -7,7 +7,7 @@ const display=document.querySelector('#raster');
 const caption=document.querySelector('#renderer-status');
 const input=document.querySelector('#try');
 const ft=await initFreeType();
-const face=ft.newFace(new Uint8Array(await (await fetch('./sadie-demo.ttf')).arrayBuffer()));
+const face=ft.newFace(new Uint8Array(await (await fetch('./sadie-demo.ttf?v=3')).arrayBuffer()));
 caption.textContent='FreeType '+ft.version().join('.')+' • native TTF bytecode • bitmap transport only';
 const ctx=display.getContext('2d');
 let size=0;
@@ -43,11 +43,12 @@ input.addEventListener('input',()=>{manual=[...input.value].at(-1)||'';last='';}
 document.querySelector('#resume').addEventListener('click',()=>{manual='';start=performance.now();last='';});
 document.querySelector('#native-mode').addEventListener('click',()=>{stage.classList.toggle('native');});
 function tick(now){
-  const t=(now-start)%12000;
+  const t=(now-start)%17000;
   let ch=manual;
   if(!ch && t>=3000){
     if(t<8000)ch=String.fromCharCode(65+Math.min(25,Math.floor((t-3000)*26/5000)));
-    else ch=String.fromCharCode(97+Math.min(25,Math.floor((t-8000)*26/4000)));
+    else if(t<12000)ch=String.fromCharCode(97+Math.min(25,Math.floor((t-8000)*26/4000)));
+    else ch=String.fromCharCode(0xE000+Math.min(31,Math.floor((t-12000)*32/5000)));
   }
   stage.classList.toggle('playing',!!ch);
   if(ch!==last){if(ch)draw(ch);else ctx.clearRect(0,0,size,size);last=ch;}

@@ -1,69 +1,100 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sadie Demoscene — a scene inside a font</title>
 <style>
-@font-face{font-family:Sadie;src:url(sadie-demo.ttf) format("truetype");font-display:block}
+@font-face{font-family:Sadie;src:url(sadie-demo.ttf?v=3) format("truetype");font-display:block}
 *{box-sizing:border-box}body{margin:0;background:#050a0e;color:#9affb8;font-family:ui-monospace,monospace}
 main{max-width:960px;margin:auto;padding:16px}
 header{display:flex;justify-content:space-between;align-items:center;color:#65c88b;font-size:12px;letter-spacing:.16em;padding:12px 0;border-bottom:1px solid #245242}
 .stage{position:relative;width:100%;height:min(70vw,540px);min-height:280px;display:grid;place-items:center;background:radial-gradient(ellipse,#071b17,#020609 72%);border:1px solid #245242;border-radius:6px;overflow:hidden;margin-top:20px}
 .stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.1) 3px 4px)}
 .intro,.glyph{position:absolute;text-align:center}
-.intro{font-size:clamp(14px,3.2vw,29px);animation:intro 12s linear infinite}
-.glyph{font:normal min(65vw,480px)/1 Sadie;animation:visible 12s step-end infinite}
-.glyph:before{content:"A";animation:frames 12s step-end infinite}
-@keyframes intro{0%,5%{opacity:0}14%,23%{opacity:1}26%,100%{opacity:0}}
-@keyframes visible{0%,25%{opacity:0}26%,99%{opacity:1}100%{opacity:0}}
-@keyframes frames{26.00000%{content:"A";}
-27.42308%{content:"B";}
-28.84615%{content:"C";}
-30.26923%{content:"D";}
-31.69231%{content:"E";}
-33.11538%{content:"F";}
-34.53846%{content:"G";}
-35.96154%{content:"H";}
-37.38462%{content:"I";}
-38.80769%{content:"J";}
-40.23077%{content:"K";}
-41.65385%{content:"L";}
-43.07692%{content:"M";}
-44.50000%{content:"N";}
-45.92308%{content:"O";}
-47.34615%{content:"P";}
-48.76923%{content:"Q";}
-50.19231%{content:"R";}
-51.61538%{content:"S";}
-53.03846%{content:"T";}
-54.46154%{content:"U";}
-55.88462%{content:"V";}
-57.30769%{content:"W";}
-58.73077%{content:"X";}
-60.15385%{content:"Y";}
-61.57692%{content:"Z";}63.00000%{content:"a";}
-64.42308%{content:"b";}
-65.84615%{content:"c";}
-67.26923%{content:"d";}
-68.69231%{content:"e";}
-70.11538%{content:"f";}
-71.53846%{content:"g";}
-72.96154%{content:"h";}
-74.38462%{content:"i";}
-75.80769%{content:"j";}
-77.23077%{content:"k";}
-78.65385%{content:"l";}
-80.07692%{content:"m";}
-81.50000%{content:"n";}
-82.92308%{content:"o";}
-84.34615%{content:"p";}
-85.76923%{content:"q";}
-87.19231%{content:"r";}
-88.61538%{content:"s";}
-90.03846%{content:"t";}
-91.46154%{content:"u";}
-92.88462%{content:"v";}
-94.30769%{content:"w";}
-95.73077%{content:"x";}
-97.15385%{content:"y";}
-98.57692%{content:"z";}100%{content:"a"}}
+.intro{font-size:clamp(14px,3.2vw,29px);animation:intro 17s linear infinite}
+.glyph{font:normal min(65vw,480px)/1 Sadie;animation:visible 17s step-end infinite}
+.glyph:before{content:"A";animation:frames 17s step-end infinite}
+@keyframes intro{0%,5%{opacity:0}14%,23%{opacity:1}18%,100%{opacity:0}}
+@keyframes visible{0%,17%{opacity:0}18%,99%{opacity:1}100%{opacity:0}}
+@keyframes frames{18.00000%{content:"A";}
+19.11538%{content:"B";}
+20.23077%{content:"C";}
+21.34615%{content:"D";}
+22.46154%{content:"E";}
+23.57692%{content:"F";}
+24.69231%{content:"G";}
+25.80769%{content:"H";}
+26.92308%{content:"I";}
+28.03846%{content:"J";}
+29.15385%{content:"K";}
+30.26923%{content:"L";}
+31.38462%{content:"M";}
+32.50000%{content:"N";}
+33.61538%{content:"O";}
+34.73077%{content:"P";}
+35.84615%{content:"Q";}
+36.96154%{content:"R";}
+38.07692%{content:"S";}
+39.19231%{content:"T";}
+40.30769%{content:"U";}
+41.42308%{content:"V";}
+42.53846%{content:"W";}
+43.65385%{content:"X";}
+44.76923%{content:"Y";}
+45.88462%{content:"Z";}47.00000%{content:"a";}
+47.92308%{content:"b";}
+48.84615%{content:"c";}
+49.76923%{content:"d";}
+50.69231%{content:"e";}
+51.61538%{content:"f";}
+52.53846%{content:"g";}
+53.46154%{content:"h";}
+54.38462%{content:"i";}
+55.30769%{content:"j";}
+56.23077%{content:"k";}
+57.15385%{content:"l";}
+58.07692%{content:"m";}
+59.00000%{content:"n";}
+59.92308%{content:"o";}
+60.84615%{content:"p";}
+61.76923%{content:"q";}
+62.69231%{content:"r";}
+63.61538%{content:"s";}
+64.53846%{content:"t";}
+65.46154%{content:"u";}
+66.38462%{content:"v";}
+67.30769%{content:"w";}
+68.23077%{content:"x";}
+69.15385%{content:"y";}
+70.07692%{content:"z";}71.00000%{content:"";}
+71.90625%{content:"";}
+72.81250%{content:"";}
+73.71875%{content:"";}
+74.62500%{content:"";}
+75.53125%{content:"";}
+76.43750%{content:"";}
+77.34375%{content:"";}
+78.25000%{content:"";}
+79.15625%{content:"";}
+80.06250%{content:"";}
+80.96875%{content:"";}
+81.87500%{content:"";}
+82.78125%{content:"";}
+83.68750%{content:"";}
+84.59375%{content:"";}
+85.50000%{content:"";}
+86.40625%{content:"";}
+87.31250%{content:"";}
+88.21875%{content:"";}
+89.12500%{content:"";}
+90.03125%{content:"";}
+90.93750%{content:"";}
+91.84375%{content:"";}
+92.75000%{content:"";}
+93.65625%{content:"";}
+94.56250%{content:"";}
+95.46875%{content:"";}
+96.37500%{content:"";}
+97.28125%{content:"";}
+98.18750%{content:"";}
+99.09375%{content:"";}100%{content:"a"}}
 .controls{display:flex;gap:12px;flex-wrap:wrap;padding:16px 0;font-size:12px}
 a{color:#b7ffec}p{color:#94b6b5;font-size:13px;line-height:1.6}
 input{display:block;width:100%;font:normal 80px/1 Sadie;background:#091519;color:#9affb8;border:1px solid #245242;border-radius:4px;padding:8px}
@@ -73,5 +104,5 @@ small{color:#79ab9d}
 <section class="stage" aria-label="Autoplay 3D font demo"><div class="intro">IN THE BEGINNING,<br>THERE WAS TEXT...</div><div class="glyph" aria-hidden="true"></div></section>
 <div class="controls"><a href="sadie-demo.ttf" download>DOWNLOAD TTF</a><a href="https://github.com/yaosio/wolf3d-ttf">SOURCE CODE</a><a href="preview.png">VERIFIED NATIVE RENDER</a></div>
 <p>All 3D geometry is calculated by native TrueType bytecode. CSS only chooses which glyph to display and when. No JavaScript or WebAssembly. If your browser disables font hinting, you will see an intentional dot-grid placeholder instead of 3D geometry.</p>
-<label for=try>TYPE GLYPHS MANUALLY (A–Z text, a–z torus, 0 control)</label><input id=try value="Ad" autocapitalize=off spellcheck=false>
+<label for=try>TYPE GLYPHS MANUALLY (A–Z text, a–z torus, 1–9 city, 0 control)</label><input id=try value="Ad" autocapitalize=off spellcheck=false>
 <small>Prototype 01 • independent FreeType verification passed.</small></main></body></html>
