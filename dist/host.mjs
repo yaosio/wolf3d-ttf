@@ -2,7 +2,7 @@
 // The character code and a normalized scene clock are the only font inputs.
 import initFreeType from 'https://cdn.jsdelivr.net/npm/@zkl2333/freetype-wasm@2.14.3/dist/index.mjs';
 const stage=document.querySelector('.stage'),display=document.querySelector('#raster'),caption=document.querySelector('#renderer-status');
-const ft=await initFreeType(),face=ft.newFace(new Uint8Array(await (await fetch('./skyrim-cinematic.ttf?v=17')).arrayBuffer()));
+const ft=await initFreeType(),face=ft.newFace(new Uint8Array(await (await fetch('./skyrim-cinematic.ttf?v=18')).arrayBuffer()));
 const rendererLabel='FreeType '+ft.version().join('.')+' • native TrueType bytecode • bitmap transport only';
 caption.textContent=rendererLabel;
 const ctx=display.getContext('2d'),m=ft.module,axis=m._malloc(4);
@@ -22,7 +22,7 @@ function stopSound(){
  if(audioSource){try{audioSource.stop();}catch{}audioSource.disconnect();audioSource=null;}
 }
 async function fetchSoundBank(){
- const response=await fetch('./soundtrack.ttf?v=17');
+ const response=await fetch('./soundtrack.ttf?v=18');
  if(!response.ok)throw Error('Sound bank unavailable ('+response.status+')');
  return new Uint8Array(await response.arrayBuffer());
 }

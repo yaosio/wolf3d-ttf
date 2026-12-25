@@ -5,7 +5,7 @@ All artwork, models, native font programs and the parody title design are
 original (with openly licensed DejaVu Serif for lettering). No original game
 assets, screenshots, or game soundtrack are included.
 
-[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=17) ·
+[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=18) ·
 [Download the actual native TrueType font](dist/skyrim-cinematic.ttf) ·
 [Download the offline ZIP](dist/sadie-demo-offline.zip) (unzip and open the HTML)
 
@@ -96,3 +96,18 @@ requests the corresponding native visual glyph. The first full stock FreeType
 WASM test synthesized 1,389,150 samples in 3.32 seconds on the cloud CPU,
 without leaving the amplitude range or clipping. Device speed varies.
 The offline HTML/ZIP embeds both exact fonts and stock FreeType.
+
+### v18: softer native effects, unchanged score
+
+Replaced the soundtrack's harsh pitched impacts and repeating noise wavetable
+with two native modular pseudorandom generators, a native three-stage
+low-pass filter, and softer irregular hoofbeat/footstep envelopes. Dragon noise
+has a low rumbling body and a filtered air component; fire is filtered rushing
+air. The native generator warms each block's filter from earlier PRNG state,
+so arbitrary audio-block seeking remains deterministic. The original music
+was independently rendered in isolation before and after the revision:
+all 1,389,150 PCM samples matched exactly. The effects-only RMS fell from
+587.5 to 224.8 during the dragon sequence; the fire's energy above 2.5 kHz
+fell from 77.5% to 28.2%. These are signal measurements, not a claim that
+every listener will prefer the result. The final mixed buffer remains
+clipping-free and passes random-seek equality tests.

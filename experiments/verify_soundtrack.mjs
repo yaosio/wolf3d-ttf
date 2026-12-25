@@ -22,4 +22,5 @@ let peak=0,squares=0,clipped=0;
 for(const v of pcm){peak=Math.max(peak,Math.abs(v));squares+=v*v;if(Math.abs(v)===4096)clipped++;}
 if(peak<100||clipped)throw Error('Silence/clipping');
 console.log({samples:total,blocks,sampleRate:rate,peak,rms:Math.sqrt(squares/total),clipped,elapsedMs:Math.round(elapsed),randomSeekChecks:9});
+if(process.argv[3])fs.writeFileSync(process.argv[3],Buffer.from(pcm.buffer));
 m._free(p);bank.destroy();ft.destroy();

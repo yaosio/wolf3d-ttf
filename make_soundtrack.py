@@ -6,9 +6,9 @@ fixed-point phase accumulators, looking up oscillator shapes, interpolating
 amplitude envelopes and mixing the voices. A second TTF is an audio bank so
 changing the audio clock doesn't rerun the much larger graphics prep program.
 """
-from math import sin,cos,pi,tau
+from math import sin,cos,pi,tau,exp
 from pathlib import Path
-import random
+import os
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import newTable
@@ -21,7 +21,7 @@ TOTAL=RATE*SECONDS
 BLOCKS=(TOTAL+BLOCK-1)//BLOCK
 CYCLE=16384
 # Bass, two strings, plucked melody, impact/hoofbeat, air/fire/creak.
-WAVES=(0,1,1,2,0,3)
+WAVES=(0,1,1,2,0,0)
 VOICES=len(WAVES)
 def push(*v):return ['NPUSHW[ ]' if len(v)>8 else 'PUSHW[ ]',*map(str,v)]
 def op(s):return [s+'[ ]']
@@ -76,40 +76,48 @@ def control(t):
    q=(t-st)/length;lead=(freq(n),.16*master*min(1,q/.075)*max(0,1-q)**1.25)
    break
  out.append(lead)
- # Roll of hooves and cart rattle. Broad rumbling dragon roar, then
- # footfalls as the camera escapes, synchronized to the narrative clock.
- hit=(58,0);air=(3930,0)
+ # Original score above is unchanged. Instead of a pitched pulse and
+ # repeating noise-table tone, effects are envelopes controlling two filtered
+ # pseudorandom signals: a low, resonant impact bed and a softer mid-band texture.
+ def pulse(age,attack,decay):
+  return min(1,age/attack)*exp(-age/decay) if age>=0 else 0
+ hit=air=0
  if 9.2<=t<29.5:
-  u=((t-9.2)*2.25)%1
-  v=((t-9.2)*4.5+.2)%1
-  envelope=max(0,1-u*5)**2
-  hit=(52+27*max(0,1-u*4),.19*envelope)
-  air=(2100+400*sin(t*tau*1.1),.035+.064*max(0,1-v*7)**2)
+  # Irregular paired hoof clops and soft wooden rattle over continuous rolling.
+  x=t-9.2+.018*sin(t*tau*.83)
+  u=x%.76;v=(x-.18)%.76
+  strikes=pulse(u,.025,.090)+.72*pulse(v,.022,.077)
+  hit=.032+.105*strikes
+  air=.021+.073*strikes
  if 30.4<=t<38.7:
-  a=fade(t,30.4,38.7,.3,1.2)
-  hit=(47+19*sin((t-30.4)*tau*.56)+9*sin(t*tau*1.7),.19*a)
-  air=(1200+500*sin(t*tau*.47),.145*a)
- # Mouth projectile birth begins around 34s; fire continues through ruins.
+  a=fade(t,30.4,38.7,.55,1.4)
+  rasp=.8+.12*sin((t-30.4)*tau*.63)+.08*sin(t*tau*2.3)
+  hit=.168*a*rasp
+  air=.082*a*rasp
+ # Fire is the sound of rushing air and fluttering crackle, not an oscillator.
  if 34<=t<47:
-  a=fade(t,34,47,.6,2)
-  air=(3400+900*sin(t*tau*.73),max(air[1],.14*a*(.8+.2*sin(t*tau*9))))
+  a=fade(t,34,47,.65,2)
+  gust=.78+.15*sin(t*tau*.83)+.07*sin(t*tau*3.1)
+  hit=max(hit,.062*a*gust)
+  air=max(air,.091*a*gust)
  if 44<=t<57:
-  u=((t-44)*3.05)%1
-  hit=(62+35*max(0,1-u*6),.22*max(0,1-u*7)**2)
-  air=(2500,max(air[1],.05*max(0,1-u*5)**2))
- out.extend(((hit[0],hit[1]*master),(air[0],air[1]*master)))
+  x=t-44+.022*sin(t*tau*.71);u=x%.365
+  envelope=pulse(u,.024,.074)
+  hit=max(hit,.108*envelope)
+  air=max(air,.062*envelope)
+ if os.environ.get('SADIE_MUSIC_ONLY'):hit=air=0
+ out.extend(((0,hit*master),(0,air*master)))
  return out
-# Oscillator lookups only, not score PCM. Each sample is computed by the
-# interpreter from native state. Random table makes a long-period noise voice.
-rr=random.Random(22417)
+# Only the three music oscillator shapes remain in the lookup table. Sound
+# effects are generated sample by sample, using two independently advancing
+# native modular pseudorandom states and low-pass filters.
 def shape(i,which):
  a=tau*i/256
  if which==0:return sin(a)
  if which==1:return .79*sin(a)+.14*sin(2*a)+.07*sin(3*a)
- if which==2:return .64*sin(a)+.20*sin(2*a)+.11*sin(3*a)+.05*sin(5*a)
- return rr.uniform(-1,1)
+ return .64*sin(a)+.20*sin(2*a)+.11*sin(3*a)+.05*sin(5*a)
 prep=[]
-for j in range(4):
+for j in range(3):
  for i in range(256):prep+=set_(64+j*256+i,push(round(4096*shape(i,j))))
 # Metadata registers 0=point index, 1=mix, 2=block index; voice slots 8+4*v.
 # gain is in Q20 so even long low-volume envelope ramps stay smooth.
@@ -125,8 +133,49 @@ def voice(v):
  a+=set_(g,add(rd(g),rd(dg)))
  return a
 
+# Native noise register layout: two 14/13-bit PRNG lanes, white, low-band,
+# additional low-pass, mid-band, temporary quotient. None touch music state.
+S1,S2,WHITE,LOW,BASS,MID,TMP=32,33,34,35,36,37,38
+WARM=256
+NOISE_FN=0;WARM_FN=1
+def mod_update(reg,a,c,m):
+ # TT DIV uses fixed-point rounding: correct a possible negative remainder.
+ code=set_(reg,add(mul(rd(reg),push(a*64)),push(c)))
+ code+=set_(TMP,mul(rd(reg)+push(m)+op('DIV')+op('FLOOR'),push(m)))
+ code+=set_(reg,rd(reg)+rd(TMP)+op('SUB'))
+ code+=rd(reg)+push(0)+op('LT')+op('IF')+set_(reg,add(rd(reg),push(m)))+op('EIF')
+ return code
+def filt(reg,source,alpha):
+ return set_(reg,add(rd(reg),mul(rd(source)+rd(reg)+op('SUB'),push(alpha))))
+noise=mod_update(S1,109,1021,16384)+mod_update(S2,75,0,8191)
+# Sum two centered independent random states, normalized to about +/-4096.
+noise+=set_(WHITE,mul(rd(S1)+mul(rd(S2),push(128))+op('ADD')+push(16382)+op('SUB'),push(16)))
+noise+=filt(LOW,WHITE,5)+filt(BASS,LOW,4)+filt(MID,WHITE,20)
+def effect(v):
+ g=8+4*v+2;dg=g+1
+ if v==4:
+  # Three-dimensional woody impact: soft low-pass body plus a little texture.
+  lookup=add(mul(rd(BASS),push(320)),mul(rd(MID),push(45)))
+ else:
+  # Filtered air/grit: no pitched oscillator or abrupt white-noise square tone.
+  lookup=mul(rd(MID)+rd(BASS)+op('SUB'),push(165))
+ sample=mul(mul(mul(lookup,mul(rd(g),push(1))),push(1)),push(16))
+ return set_(1,add(rd(1),sample))+set_(g,add(rd(g),rd(dg)))
+def affine_jump(a,c,m,x,n):
+ # The compiler jumps PRNG state; it never calculates or stores samples.
+ # Inverse jumping seeds the warmup before absolute sample zero.
+ if n<0:
+  a=pow(a,-1,m);c=(-a*c)%m;n=-n
+ aa,cc=1,0
+ while n:
+  if n&1:aa,cc=(aa*a)%m,(cc*a+c)%m
+  a,c=(a*a)%m,(a*c+c)%m;n>>=1
+ return (aa*x+cc)%m
+
 # Native sample procedures specialized for active voice masks.
-f=[];mask_fn={};block_init=[];phases=[0]*VOICES
+f=push(NOISE_FN)+op('FDEF')+noise+op('ENDF')
+f+=push(WARM_FN)+op('FDEF')+(push(NOISE_FN)+op('CALL'))*WARM+op('ENDF')
+mask_fn={};block_init=[];phases=[0]*VOICES
 for b in range(BLOCKS):
  t=b*BLOCK/RATE;t1=min(SECONDS,(b+1)*BLOCK/RATE)
  c0=control(t);c1=control(t1)
@@ -142,15 +191,22 @@ for b in range(BLOCKS):
    asm+=set_(p,push(phases[v]))+set_(p+1,push(step))
    asm+=set_(p+2,mul(push(round(g0/64)),push(4096)))+set_(p+3,push(round((g1-g0)/BLOCK)))
   phases[v]=(phases[v]+step*BLOCK)%CYCLE
+ if mask&48:
+  first=b*BLOCK-WARM
+  asm+=set_(S1,push(affine_jump(109,1021,16384,6179,first)))
+  asm+=set_(S2,push(affine_jump(75,0,8191,3511,first)))
+  for reg in (LOW,BASS,MID):asm+=set_(reg,push(0))
+  asm+=push(WARM_FN)+op('CALL')
  if mask not in mask_fn:
-  fn=len(mask_fn);mask_fn[mask]=fn
+  fn=2+len(mask_fn);mask_fn[mask]=fn
   f+=push(fn)+op('FDEF')+set_(1,push(0))
+  if mask&48:f+=push(NOISE_FN)+op('CALL')
   for v in range(VOICES):
-   if mask>>v&1:f+=voice(v)
+   if mask>>v&1:f+=(voice(v) if v<4 else effect(v))
   f+=rd(0)+rd(1)+push(-4096)+op('MAX')+push(4096)+op('MIN')+op('SCFS')
   f+=set_(0,add(rd(0),push(1)))+op('ENDF')
  block_init.append((asm,mask_fn[mask]))
-base=len(mask_fn)
+base=2+len(mask_fn)
 for b,(asm,sample_fn) in enumerate(block_init):
  f+=push(base+b)+op('FDEF')+asm+set_(3,push(sample_fn))+op('ENDF')
 pen=TTGlyphPen(None)
@@ -171,5 +227,5 @@ for tag,asm in [('fpgm',f),('prep',prep)]:
 fb.font['maxp'].maxStackElements=32;fb.font['maxp'].maxStorage=64+4*256;fb.font['maxp'].maxFunctionDefs=base+BLOCKS
 fb.font['maxp'].maxSizeOfInstructions=8192
 fb.font.recalcTimestamp=False;fb.font['head'].created=fb.font['head'].modified=3880992000
-out=Path(__file__).parent/'dist'/'soundtrack.ttf';fb.save(out)
+out=Path(os.environ.get('SADIE_SOUND_OUT',str(Path(__file__).parent/'dist'/'soundtrack.ttf')));fb.save(out)
 print(f'{out}: {out.stat().st_size} bytes, {BLOCKS} blocks, {base} native mixer functions, {TOTAL} samples')
