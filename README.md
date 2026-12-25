@@ -50,3 +50,14 @@ persistent between renders).
 
 References: [TrueType instruction set](https://learn.microsoft.com/en-us/typography/opentype/spec/tt_instructions),
 [FreeType](https://freetype.org/).
+
+## Native audio proof of concept
+
+[Play the native font test tone](https://yaosio.github.io/wolf3d-ttf/dist/audio-probe.html).
+The separate 3,984-byte `audio-probe.ttf` generates 256 signed PCM samples
+per glyph invocation. Its TIME axis selects a sample block. The native
+oscillator uses an ordinary sine-wave table and fixed-point phase arithmetic.
+Unmodified native FreeType and pinned FreeType WASM match the reference samples
+exactly, including block 10,000. The browser reads the resulting outline
+coordinates, normalizes them and feeds Web Audio; it does not synthesize audio.
+The proof emits an original generic test tone, not copyrighted music.

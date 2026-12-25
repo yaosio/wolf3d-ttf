@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Native TrueType audio proof</title>
+<style>body{background:#050a0e;color:#a9f5bc;font:16px/1.7 monospace;max-width:760px;margin:30px auto;padding:16px}button{background:#17342b;color:#baffcf;border:1px solid #66ab8b;border-radius:6px;padding:12px;font:inherit}a{color:#8bcbef}#status{color:#eece8d}canvas{width:100%;height:160px;border:1px solid #245242}</style>
+<h1>Audio in a TrueType font</h1><p>The .ttf generates PCM samples using native hinting instructions. This page is a generic audio transport: it reads the native FreeType outline's Y coordinates and plays those values as raw PCM. No JavaScript oscillator, MIDI, prerecorded waveform or music engine.</p>
+<button id="play" disabled>Play a quiet 220 Hz test tone</button><p id="status">Loading the standard FreeType renderer…</p><canvas id="wave" width="640" height="160" aria-label="PCM samples from the font"></canvas><p><a href="audio-probe.ttf" download>Download the actual 3.9 KB font</a> · <a href="https://github.com/yaosio/wolf3d-ttf/blob/main/experiments/audio_probe.py">Read native source</a> · <a href="index.html">Return to the demoscene</a></p>
+<script type=module src="audio-probe.mjs"></script></html>
