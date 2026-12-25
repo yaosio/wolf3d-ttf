@@ -125,7 +125,7 @@ const stage=document.querySelector('.stage');
 const display=document.querySelector('#raster');
 const caption=document.querySelector('#renderer-status');
 const input=document.querySelector('#try');
-const ft=await initFreeType({wasmBinary:embeddedWasm});
+const ft=await initFreeType({wasmBinary:embeddedWasm,locateFile:()=>URL.createObjectURL(new Blob([embeddedWasm],{type:"application/wasm"}))});
 const face=ft.newFace(embeddedFont);
 caption.textContent='FreeType '+ft.version().join('.')+' • native TTF bytecode • bitmap transport only';
 const ctx=display.getContext('2d');

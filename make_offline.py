@@ -27,7 +27,7 @@ const fontStyle=document.createElement('style');fontStyle.textContent='@font-fac
 document.querySelector('#offline-font').href=fontURL;
 '''
 js=js[:start]+bootstrap+js[end:]
-js=js.replace('await initFreeType()','await initFreeType({wasmBinary:embeddedWasm})')
+js=js.replace('await initFreeType()','await initFreeType({wasmBinary:embeddedWasm,locateFile:()=>URL.createObjectURL(new Blob([embeddedWasm],{type:"application/wasm"}))})')
 js=js.replace("new Uint8Array(await (await fetch('./sadie-demo.ttf?v=6')).arrayBuffer())","embeddedFont")
 html=(DIST/'index.html').read_text()
 html=html.replace('@font-face{font-family:Sadie;src:url(sadie-demo.ttf?v=6) format("truetype");font-display:block}','')
