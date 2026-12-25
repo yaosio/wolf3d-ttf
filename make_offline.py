@@ -2,7 +2,7 @@
 Run npm install first, or pass the unpacked freetype-wasm package directory.
 Only imports/data delivery are changed, not the interpreter or graphics.
 """
-import base64, gzip, json, sys, zipfile
+import base64, gzip, json, sys, zipfile, re
 from pathlib import Path
 ROOT=Path(__file__).parent
 DIST=ROOT/'dist'
@@ -28,13 +28,13 @@ document.querySelector('#offline-font').href=fontURL;
 '''
 js=js[:start]+bootstrap+js[end:]
 js=js.replace('await initFreeType()','await initFreeType({wasmBinary:embeddedWasm,locateFile:()=>URL.createObjectURL(new Blob([embeddedWasm],{type:"application/wasm"}))})')
-js=js.replace("new Uint8Array(await (await fetch('./sadie-demo.ttf?v=6')).arrayBuffer())","embeddedFont")
+js=re.sub(r"new Uint8Array\(await \(await fetch\('\./sadie-demo\.ttf\?v=\d+'\)\)\.arrayBuffer\(\)\)","embeddedFont",js)
 html=(DIST/'index.html').read_text()
-html=html.replace('@font-face{font-family:Sadie;src:url(sadie-demo.ttf?v=6) format("truetype");font-display:block}','')
+html=re.sub(r'@font-face\{font-family:Sadie;src:url\(sadie-demo\.ttf\?v=\d+\) format\("truetype"\);font-display:block\}', '',html)
 html=html.replace('href="sadie-demo.ttf" download','id="offline-font" href="#" download="sadie-demo.ttf"')
-html=html.replace('<script type="module" src="host.mjs?v=6"></script>',f'<script type="module">{js}</script>')
+html=re.sub(r'<script type="module" src="host\.mjs\?v=\d+"></script>',lambda _:f'<script type="module">{js}</script>',html)
 html=html.replace('href="preview.png"','href="https://github.com/yaosio/wolf3d-ttf/blob/main/dist/preview.png"').replace('href="native.html"','href="https://yaosio.github.io/wolf3d-ttf/dist/native.html"')
-html=html.replace('EXPERIMENT 005','OFFLINE EDITION').replace('<a href="sadie-demo-offline.zip" download>OFFLINE ZIP</a>','')
+html=re.sub(r'EXPERIMENT \d+','OFFLINE EDITION',html).replace('<a href="sadie-demo-offline.zip" download>OFFLINE ZIP</a>','')
 html=html.replace('</body>','<p>Bundled font renderer: FreeType 2.14.3. Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.</p></body>')
 out=ROOT/'offline';out.mkdir(exist_ok=True)
 (out/'sadie-demo.html').write_text(html)

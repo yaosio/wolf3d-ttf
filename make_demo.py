@@ -184,6 +184,7 @@ proj_fn=plasma_fn+1;quad_fn=proj_fn+1
 x,y,z=5,6,7
 f+=push(proj_fn)+op('FDEF')
 for i in (z,y,x): f+=wr(i)
+for v,frag in ((x,3496),(y,3497),(z,3498)):f+=set_(v,add(r(v),r(frag)))
 for v,cam in ((x,1556),(z,1557),(y,1558)):f+=set_(v,sub(r(v),r(cam)))
 f+=set_(9,add(mul(r(x),r(0)),mul(r(z),r(1))))
 f+=set_(10,sub(mul(r(z),r(0)),mul(r(x),r(1))))
@@ -198,6 +199,22 @@ f+=set_(1559,push(0))
 for i in (14,15):f+=set_(i,push(0))
 f+=op('EIF')+op('ENDF')
 f+=push(quad_fn)+op('FDEF')+wr(1560)+set_(1559,push(1))
+# Every quad acquires a distinct displacement when shattering. The index is
+# deterministic, and displacement is zero during normal rendering.
+fragIndex=mul(r(1560),push(16))
+f+=r(3495)+push(0)+op('GT')+op('IF')
+# Native modulo 256 via quotient plus correction for fixed-point rounding.
+def fragHash(a):
+    a=a+wr(3499)
+    a+=set_(3500,sub(r(3499),scale(mul(r(3499),push(16))+op('FLOOR'),4)))
+    a+=r(3500)+push(0)+op('LT')+op('IF')+set_(3500,add(r(3500),push(256)))+op('EIF')
+    return a+r(3500)
+f+=set_(3496,mul(sub(fragHash(add(scale(fragIndex,37),push(19))),push(128)),r(3495)))
+f+=set_(3497,mul(sub(fragHash(add(scale(fragIndex,71),push(83))),push(128)),r(3495)))
+f+=set_(3498,add(scale(mul(r(3495),r(3495)),6),mul(fragHash(scale(fragIndex,13)),r(3495))))
+f+=op('ELSE')
+for slot in (3496,3497,3498):f+=set_(slot,push(0))
+f+=op('EIF')
 for i in reversed(range(4)):
     f+=push(proj_fn)+op('CALL')+set_(1561+2*i,r(14))+set_(1562+2*i,r(15))
 dx1=sub(r(1563),r(1561));dy1=sub(r(1564),r(1562))
@@ -223,6 +240,96 @@ for i,quads in enumerate(cube_layers):
     f+=push(quad_fn+1+i)+op('FDEF')
     for j,q in enumerate(quads):
         f+=push(*[c for p in q for c in p],4*j,quad_fn)+op('CALL')
+    f+=op('ENDF')
+# Original low-poly fantasy cart ride parody. All vertices below are
+# object-space models, not rendered images or screenshots from a game.
+# Palette groups express materials and their world/camera attachment.
+cart_groups=[]
+def group(name,motion):
+    cart_groups.append((name,motion,[]));return cart_groups[-1][2]
+mountain=group("mountain","world");grass=group("grass","world");road=group("road","world")
+bark=group("bark","world");pineDark=group("pineDark","world");pineLight=group("pineLight","world")
+woodDark=group("woodDark","cart");woodLight=group("woodLight","cart");iron=group("iron","cart")
+coat=group("coat","cart");coatLight=group("coatLight","cart");skin=group("skin","cart")
+hair=group("hair","cart");eyes=group("eyes","cart");caption=group("caption","cart")
+def quad_to(dst,a,b,c,d):dst.append((a,b,c,d))
+def box(cx,cy,cz,hx,hy,hz,dst,shade=None,tiles=1):
+    dims=(hx,hy,hz);center=(cx,cy,cz)
+    for n,u,v,_ in axes:
+        r=next(i for i in range(3) if n[i]);ui=next(i for i in range(3) if u[i]);vi=next(i for i in range(3) if v[i])
+        h=dims[r];hu=dims[ui];hv=dims[vi]
+        def pt(a,b):return tuple(round(center[i]+h*n[i]+a*u[i]+b*v[i]) for i in range(3))
+        for j in range(tiles):
+            for k in range(tiles):
+                a=-hu+2*hu*k/tiles;b=-hv+2*hv*j/tiles;aa=a+2*hu/tiles;bb=b+2*hv/tiles
+                g=shade if shade is not None and ((j+k)%2 or n[1]<0) else dst
+                quad_to(g,pt(a,b),pt(aa,b),pt(aa,bb),pt(a,bb))
+# Far mountain silhouettes, road and forest floor.
+for i in range(13):
+    x=-660+i*110;z=1450+(i%3)*45;top=130+((i*73)%180)
+    quad_to(mountain,(x-100,-100,z),(x-35,top,z),(x+105,-100,z),(x+105,-100,z))
+for z0 in range(-20,1260,90):
+    z1=z0+90
+    for a,b,dst in ((-450,-65,grass),(-65,65,road),(65,450,grass)):
+        quad_to(dst,(a,-94,z0),(a,-94,z1),(b,-94,z1),(b,-94,z0))
+# Conical pine canopies on the two sides of the road.
+rr=random.Random(1337)
+for j in range(10):
+    for side in (-1,1):
+        xx=side*(110+rr.randrange(0,100));zz=80+j*116+rr.randrange(-25,26);h=rr.randrange(100,200)
+        box(xx,-65,zz,8,30,8,bark)
+        for lev in range(3):
+            y=-55+lev*h//4;w=55-lev*12;apex=(xx,y+h//2,zz)
+            corners=[(xx-w,y,zz-w),(xx+w,y,zz-w),(xx+w,y,zz+w),(xx-w,y,zz+w)]
+            for k in range(4):
+                dst=pineDark if (k+lev)%2 else pineLight
+                quad_to(dst,corners[k],apex,corners[(k+1)%4],corners[(k+1)%4])
+# Cart floor, wooden bench and sides, attached to camera.
+box(0,-99,-25,95,8,122,woodDark,woodLight,2)
+box(0,-58,55,90,8,26,woodDark,woodLight,2)
+for side in (-1,1):
+    box(side*92,-48,-25,6,12,120,woodDark,woodLight,3)
+    box(side*92,-21,-25,5,6,120,woodLight)
+    for zz in (-125,-25,85):box(side*92,-56,zz,7,30,7,woodDark)
+# A seated low-poly traveler facing the viewer, with simple hands and boots.
+box(0,-5,-15,29,36,15,coat,coatLight,2)
+box(-21,-53,-36,13,17,30,coat)
+box(21,-53,-36,13,17,30,coat)
+box(-22,-77,-75,14,10,22,iron)
+box(22,-77,-75,14,10,22,iron)
+box(-36,-16,-20,10,24,11,coatLight)
+box(36,-16,-20,10,24,11,coatLight)
+box(-36,-35,-31,9,9,10,skin)
+box(36,-35,-31,9,9,10,skin)
+box(0,35,-15,8,9,8,skin)
+box(0,57,-14,21,24,18,skin,None,2)
+box(0,79,-14,23,6,20,hair)
+box(-20,65,-8,5,15,16,hair);box(20,65,-8,5,15,16,hair)
+box(-8,60,-34,4,2,1,eyes);box(8,60,-34,4,2,1,eyes)
+box(0,45,-34,7,2,1,eyes)
+# Original subtitle as small quad lettering included in the font geometry.
+letters.update({
+'H':["#...#","#...#","#...#","#####","#...#","#...#","#...#"],
+'F':["#####","#....","#....","####.","#....","#....","#...."],
+'N':["#...#","##..#","#.#.#","#..##","#...#","#...#","#...#"],
+'L':["#....","#....","#....","#....","#....","#....","#####"],
+'O':[".###.","#...#","#...#","#...#","#...#","#...#",".###."],
+'U':["#...#","#...#","#...#","#...#","#...#","#...#",".###."],
+'R':["####.","#...#","#...#","####.","#.#..","#..#.","#...#"],
+})
+msg="YOU ARE A FONT";step=1.5
+for i,ch in enumerate(msg):
+    if ch==' ':continue
+    for j,line in enumerate(letters[ch]):
+        for k,cell in enumerate(line):
+            if cell=='#':
+                a=round((i*6+k-(len(msg)*6-1)/2)*step);b=round(-67+(6-j)*step)
+                # front-facing (-z normal), pushed close to the camera
+                quad_to(caption,(a,b,-150),(a,b+2,-150),(a+2,b+2,-150),(a+2,b,-150))
+cart_first=quad_fn+7
+for i,(_,_,quads) in enumerate(cart_groups):
+    f+=push(cart_first+i)+op('FDEF')
+    for j,q in enumerate(quads):f+=push(*[c for pp in q for c in pp],4*j,quad_fn)+op('CALL')
     f+=op('ENDF')
 def placeholder(mesh):
     N=len(mesh)
@@ -327,7 +434,7 @@ def cube_glyph(layer):
     a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
     a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
     for i,base in enumerate((20,276,1044,1300)):a+=set_(i,add(r(19),push(base))+op('RS'))
-    for i in (17,1556,1557,1558):a+=set_(i,push(0))
+    for i in (17,1556,1557,1558,3495):a+=set_(i,push(0))
     a+=set_(4,op('MPPEM'))+push(quad_fn+1+layer)+op('CALL')
     g.program=make_program(a);return g
 for i,quads in enumerate(cube_layers):
@@ -338,14 +445,35 @@ for i,quads in enumerate(cube_layers):
 glyphs['liveCube']=cube_glyph(0);colr['liveCube']=[]
 for i in range(6):
     name=f'liveCube.color{i}';glyphs[name]=cube_glyph(i);colr['liveCube'].append((name,20+i))
+def cart_glyph(i):
+    name,motion,quads=cart_groups[i]
+    base=f'meshCart{i}';p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
+    a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
+    a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
+    for j,v in enumerate((64,0,64,0)):a+=set_(j,push(v))
+    for j in (1556,1557):a+=set_(j,push(0))
+    a+=set_(1558,mul(add(r(19),push(276))+op('RS'),push(5)))
+    # First part moves toward the forest. At t≈0.73 the colored quads fly outward/deep.
+    a+=set_(3495,mul(sub(r(18),push(11960))+push(0)+op('MAX'),push(5)))
+    a+=set_(17,div(mul(r(18),push(500)),push(16384)) if motion=='world' else push(0))
+    a+=set_(4,op('MPPEM'))+push(cart_first+i)+op('CALL')
+    g.program=make_program(a);return g
+for i,(_,_,quads) in enumerate(cart_groups):
+    p=TTGlyphPen(None)
+    for q in quads:
+        p.moveTo((20,20));p.lineTo((21,20));p.lineTo((21,21));p.lineTo((20,21));p.closePath()
+    glyphs[f'meshCart{i}']=p.glyph()
+glyphs['liveCart']=cart_glyph(9);colr['liveCart']=[]
+for i in range(len(cart_groups)):
+    name=f'liveCart.color{i}';glyphs[name]=cart_glyph(i);colr['liveCart'].append((name,26+i))
 names=list(glyphs)
 fb=FontBuilder(1024,isTTF=True)
 fb.setupGlyphOrder(names)
-fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube'})
+fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'liveCart'})
 fb.setupGlyf(glyphs)
 from fontTools.colorLib.builder import buildCOLR,buildCPAL
 fb.font['COLR']=buildCOLR(colr,version=0,glyphMap=fb.font.getReverseGlyphMap())
-palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB','#0E5782','#7CF4F5','#9C1979','#FF98D8','#AF6E0E','#FFDA75']
+palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB','#0E5782','#7CF4F5','#9C1979','#FF98D8','#AF6E0E','#FFDA75','#536B9B','#304D3D','#97866D','#684D32','#274F3E','#518D5A','#573B26','#A77B4C','#37343E','#4C586C','#758DA2','#E1B78C','#705037','#302C31','#FFF7CB']
 def rgba(h):return tuple(int(h[i:i+2],16)/255 for i in (1,3,5))+(1,)
 fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]])
 fb.setupHorizontalMetrics({n:(1024,0) for n in names})
@@ -368,7 +496,7 @@ for i,pose in enumerate(camera_track):
 prep=newTable('prep');prep.program=make_program(pr);fb.font['prep']=prep
 fb.setupMaxp()
 fp=newTable('fpgm');fp.program=make_program(f);fb.font['fpgm']=fp
-maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=3495;maxp.maxFunctionDefs=quad_fn+7;maxp.maxSizeOfInstructions=8192
+maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=3501;maxp.maxFunctionDefs=cart_first+len(cart_groups);maxp.maxSizeOfInstructions=8192
 # Grid fitting on for all font sizes.
 from fontTools.ttLib.tables._g_a_s_p import table__g_a_s_p
 gasp=newTable('gasp');gasp.gaspRange={65535:0x000F};fb.font['gasp']=gasp

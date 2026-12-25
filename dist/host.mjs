@@ -7,7 +7,7 @@ const display=document.querySelector('#raster');
 const caption=document.querySelector('#renderer-status');
 const input=document.querySelector('#try');
 const ft=await initFreeType();
-const face=ft.newFace(new Uint8Array(await (await fetch('./sadie-demo.ttf?v=6')).arrayBuffer()));
+const face=ft.newFace(new Uint8Array(await (await fetch('./sadie-demo.ttf?v=7')).arrayBuffer()));
 caption.textContent='FreeType '+ft.version().join('.')+' • native TTF bytecode • bitmap transport only';
 const ctx=display.getContext('2d');
 const m=ft.module,axis=m._malloc(4);
@@ -53,16 +53,18 @@ document.querySelector('#resume').addEventListener('click',()=>{manual='';manual
 document.querySelector('#native-mode').addEventListener('click',()=>{stage.classList.toggle('native');});
 document.querySelectorAll('[data-effect]').forEach(b=>b.addEventListener('click',()=>{manual=String.fromCharCode(Number(b.dataset.effect));manualLive=true;manualStart=performance.now();last='';}));
 function tick(now){
-  const t=(now-start)%33000;
+  const t=(now-start)%42000;
   let ch=manual,phase=manualLive?((now-manualStart)%5000)/5000:0;
-  if(!ch && t>=3000){
-    if(t<8000){ch='\uE100';phase=(t-3000)/5000;}
-    else if(t<12000){ch='\uE101';phase=(t-8000)/4000;}
-    else if(t<17000){ch='\uE102';phase=(t-12000)/5000;}
-    else if(t<21000){ch='\uE105';phase=(t-17000)/4000;}
-    else if(t<25000){ch='\uE104';phase=(t-21000)/4000;}
-    else if(t<29000){ch='\uE103';phase=(t-25000)/4000;}
-    else {ch='\uE106';phase=(t-29000)/4000;}
+  if(!ch){
+    if(t<9000){ch='\uE107';phase=t/9000;}
+    else if(t<11000){ch='';}
+    else if(t<16000){ch='\uE100';phase=(t-11000)/5000;}
+    else if(t<20000){ch='\uE101';phase=(t-16000)/4000;}
+    else if(t<25000){ch='\uE102';phase=(t-20000)/5000;}
+    else if(t<29000){ch='\uE105';phase=(t-25000)/4000;}
+    else if(t<33000){ch='\uE104';phase=(t-29000)/4000;}
+    else if(t<37000){ch='\uE103';phase=(t-33000)/4000;}
+    else {ch='\uE106';phase=(t-37000)/5000;}
   }
   stage.classList.toggle('playing',!!ch);
   const key=ch+':'+Math.floor(phase*1024);
