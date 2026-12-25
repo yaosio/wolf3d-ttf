@@ -5,7 +5,7 @@ All artwork, models, native font programs and the parody title design are
 original (with openly licensed DejaVu Serif for lettering). No original game
 assets, screenshots, or game soundtrack are included.
 
-[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=18) ·
+[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=19) ·
 [Download the actual native TrueType font](dist/skyrim-cinematic.ttf) ·
 [Download the offline ZIP](dist/sadie-demo-offline.zip) (unzip and open the HTML)
 
@@ -111,3 +111,27 @@ all 1,389,150 PCM samples matched exactly. The effects-only RMS fell from
 fell from 77.5% to 28.2%. These are signal measurements, not a claim that
 every listener will prefer the result. The final mixed buffer remains
 clipping-free and passes random-seek equality tests.
+
+### v19: horse-drawn wagon, authentic dismount, and battle scoring
+
+Two original polygonal draft horses, leather harnesses, a drawbar, wheels with
+spokes, and a matching near-side rail are modeled in the same world as the
+wagon and town. Native hint instructions now rotate around the X axis for the
+horse leg hinges and wagon wheels; the wagon's actual travel distance drives
+their gait and rotation, so the legs stop with the wagon. Rail sections are
+built around a physical doorway, not removed on a timer. The camera exits
+through that opening at deck height, drops to the ground on the outside, and
+walks past the wheels and horses before returning to the street. 
+`verify_cart.py` conservatively checks the native interpolation intervals:
+doorway-only crossing, 36 world units from the wagon after dismount, 15 from
+wheels, 38.5 from horses. Crowd clearance remains at least 62 world units.
+
+The native sound bank now contains an original, more rhythmic heroic modal
+theme, a string/pluck ostinato, accented bass and low percussion. The travel
+section uses compound meter with a 0.45-second eighth note; the dragon appears
+at 30.6 seconds and the tempo rises to 0.28 seconds per eighth, with forceful
+chord stabs and percussion. The score settles back into a calmer reprise on
+the ending card. No game melody, game soundtrack or recorded audio is used;
+all six musical voices and two filtered environmental voices are synthesized
+inside the TrueType program. The revised sound bank renders every one of
+1,389,150 samples at 22,050 Hz and passes random seeks with no clipping.

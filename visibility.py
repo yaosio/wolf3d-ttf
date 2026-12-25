@@ -30,6 +30,11 @@ def visibility_intervals(quads,k,motion):
             # Native lateral displacement follows the cart to a stop.
             xa=max(0,min(46,(tlo-5400)*3/64));xb=max(0,min(46,(thi-5400)*3/64))
             qbox=[plus(box[0],(floor(xa)-2,ceil(xb)+2)),box[1],plus(box[2],p[7])]
+        elif motion.startswith(('horseLeg:','wheel:')):
+            _,xx,yy,zz,phase=motion.split(':');xx,yy,zz,phase=map(int,(xx,yy,zz,phase))
+            xa=max(0,min(46,(tlo-5400)*3/64));xb=max(0,min(46,(thi-5400)*3/64))
+            rr=ceil(max((v[1]**2+v[2]**2)**.5 for q in quads for v in q)*1.06)+5
+            qbox=[plus(box[0],(xx+floor(xa)-2,xx+ceil(xb)+2)),plus((-rr,rr),(yy,yy)),plus((-rr,rr),plus((zz,zz),p[7]))]
         elif motion in ('dragon','wingL','wingR'):
             xx=(floor((tlo-7373)*540/5407-270)-4,ceil((thi-7373)*540/5407-270)+4)
             zz=(floor(1660-(thi-7373)*85/5407)-4,ceil(1660-(tlo-7373)*85/5407)+4)

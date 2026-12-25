@@ -8,7 +8,7 @@ from cinematic_models import town,houses,dragon,burning_town,escape,quad,tri,box
 # t, eye x, eye y, eye z, yaw degrees, pitch degrees, cart z.
 # Eye stays INSIDE the cart's 176x292 world footprint until the dismount.
 # Before turning it faces across the cart; then it turns forward while seated.
-POSES=[(0,-122,22,-920,-90,3,-910),(.07,-122,22,-650,-90,3,-640),(.14,-119,23,-350,-85,2,-340),(.20,-89,31,-85,-45,0,-40),(.25,-60,44,145,-8,1,220),(.32,-53,44,495,0,1,570),(.39,-44,44,810,0,0,890),(.425,-36,44,851,0,0,930),(.47,-103,-6,875,-5,-9,930),(.51,-87,-12,1000,15,16,930),(.57,-78,-10,1050,7,15,930),(.63,-68,-9,1070,-2,13,930),(.70,-52,-10,1105,-15,9,930),(.76,-22,-12,1280,-5,-1,930),(.82,0,-9,1480,0,0,930),(.88,4,-11,1740,1,0,930),(.95,0,-10,2210,0,0,930),(1,0,-10,2400,0,-1,930)]
+POSES=[(0,-122,44,-920,-90,3,-910),(.07,-122,44,-650,-90,3,-640),(.14,-119,45,-350,-85,2,-340),(.20,-89,53,-85,-45,0,-40),(.25,-60,66,145,-8,1,220),(.32,-53,66,495,0,1,570),(.39,-44,66,810,0,0,890),(.425,-38,66,875,3,-2,930),(.443,-82,65,875,50,-10,930),(.457,-140,62,875,63,-12,930),(.478,-145,-10,875,5,-5,930),(.51,-145,-10,965,9,16,930),(.57,-145,-10,1050,4,15,930),(.60,-144,-9,1115,0,13,930),(.65,-118,-9,1170,-14,13,930),(.70,-105,-10,1220,-15,9,930),(.735,-96,-10,1290,-16,4,930),(.76,-22,-12,1340,-5,-1,930),(.82,0,-9,1480,0,0,930),(.88,4,-11,1740,1,0,930),(.95,0,-10,2210,0,0,930),(1,0,-10,2400,0,-1,930)]
 # Monotonic shape-preserving Hermite interpolation prevents overshoot and
 # does not stop the camera at every key. Translation bob and glance are small.
 def interp(t,j):
@@ -86,7 +86,9 @@ def continuous(cart_groups,palette):
     for i,(name,motion,qs) in enumerate(cart_groups):
         if motion!='cart':continue
         if name=='caption':add('caption','caption',palette[i],qs,0,.145)
-        else:add('cart'+name,'cart',palette[i],[tuple((round(x*1.35),y,z) for x,y,z in rot(q)) for q in qs])
+        else:add('cart'+name,'cart',palette[i],[tuple((round(x*1.35),y+22,z) for x,y,z in rot(q)) for q in qs])
+    from cart_horses import models as cart_hardware
+    for name,motion,col,qs in cart_hardware():add(name,motion,col,qs)
     for name,motion,col,qs in dragon():
         if motion!='fire':add(name,motion,col,qs,.45,.85)
     # Staggered fire emission over 9 seconds, with independent native projectile

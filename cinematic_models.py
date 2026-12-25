@@ -28,7 +28,7 @@ def roof(x,y,z,w,d,h,roofGroup,dark):
     tri(roofGroup,a,p,b);tri(roofGroup,e,c,q)
     quad(roofGroup,a,e,q,p);quad(dark,b,p,q,c)
 # Keep the crowd outside the dismount corridor. World-space centers.
-TOWN_PEOPLE=((-165,910),(156,960),(-145,1100),(146,1160),(102,1230))
+TOWN_PEOPLE=((-160,655),(156,960),(-180,1260),(146,1160),(102,1230))
 
 def traveler_head():
     """A single closed convex head shell, split into skin/hair material
@@ -86,9 +86,9 @@ def town(inside=False,include_houses=True):
             for dz in (-50,50):box(side*235+dx,200,520+dz,11,20,10,stone,stone2)
         box(side*345,0,520,62,95,34,stone,stone2,3)
     # Gate upper arch as angled lintel sections leaving central passage.
-    box(0,116,520,180,22,34,stone,stone2,3)
-    box(-165,71,520,15,32,34,stone2,stone)
-    box(165,71,520,15,32,34,stone2,stone)
+    box(0,142,520,180,22,34,stone,stone2,3)
+    box(-165,97,520,15,32,34,stone2,stone)
+    box(165,97,520,15,32,34,stone2,stone)
     for side in (-1,1):
         # Burgundy flags on the approach side.
         box(side*235,95,458,20,45,3,flag)

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skyrim: Special Font Edition — unofficial native TTF cinematic</title>
 <style>
-@font-face{font-family:Sadie;src:url(skyrim-cinematic.ttf?v=18) format("truetype");font-display:block}
+@font-face{font-family:Sadie;src:url(skyrim-cinematic.ttf?v=19) format("truetype");font-display:block}
 *{box-sizing:border-box}body{margin:0;background:#040609;color:#c4d5e1;font-family:ui-monospace,monospace}
 main{max-width:1080px;margin:auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;color:#8da4b4;font-size:12px;letter-spacing:.12em;padding:12px 0;border-bottom:1px solid #283a45;gap:10px}
 .stage{position:relative;width:100%;height:min(76vw,600px);min-height:285px;display:grid;place-items:center;background:#000;border:1px solid #283a45;overflow:hidden;margin-top:18px}
@@ -15,7 +15,7 @@ a{color:#d4b47b}p{color:#8fa4b1;font-size:13px;line-height:1.6}#renderer-status{
 <section class="stage" aria-label="Automatic cinematic"><div class="glyph" aria-hidden="true"></div><canvas id="raster" aria-label="Native TrueType glyph bitmap"></canvas></section>
 <div id="renderer-status">Loading standard FreeType renderer…</div><div id="sound-status" role="status" style="font-size:12px;color:#d4b47b">Original native-font soundtrack available on tap.</div>
 <div class="controls"><button id="resume">Replay silent</button><button id="sound-play" disabled>Play with sound ♪</button><label>Resolution <select id="quality"><option value="160">Fast</option><option value="256" selected>Balanced</option><option value="480">High</option></select></label>
-<a href="skyrim-cinematic.ttf?v=18" download="skyrim-cinematic.ttf">DOWNLOAD TTF</a><a id="sound-download" href="soundtrack.ttf?v=18" download="soundtrack.ttf">DOWNLOAD AUDIO TTF</a><a href="sadie-demo-offline.zip" download>OFFLINE ZIP</a><a href="https://github.com/yaosio/wolf3d-ttf">SOURCE CODE</a><a href="native.html">PURE FONT VIEWER</a><a href="audio-probe.html">NATIVE AUDIO EXPERIMENT</a></div>
+<a href="skyrim-cinematic.ttf?v=19" download="skyrim-cinematic.ttf">DOWNLOAD TTF</a><a id="sound-download" href="soundtrack.ttf?v=19" download="soundtrack.ttf">DOWNLOAD AUDIO TTF</a><a href="sadie-demo-offline.zip" download>OFFLINE ZIP</a><a href="https://github.com/yaosio/wolf3d-ttf">SOURCE CODE</a><a href="native.html">PURE FONT VIEWER</a><a href="audio-probe.html">NATIVE AUDIO EXPERIMENT</a></div>
 <p>Unofficial fan parody, not affiliated with Bethesda Game Studios. Original cinematic art and code. No game assets or copied soundtrack. All 3D geometry, camera motion, dragon flight, ballistic fire particles, depth slicing, clipping, color, and transitions are calculated inside the actual TrueType bytecode. The browser uses unmodified FreeType to render its glyphs and only transports the returned pixels. No player controls. The original score, cart sound, dragon rumble/fire and footsteps are synthesized by a second native TTF sound bank. Tap Play with sound to generate and play the 63-second PCM stream; browser audio requires a gesture.</p>
 <p>The pure native browser option works when the browser enables native hints. If it disables hinting, the portable renderer is required. The downloadable TTF contains the title cards, continuous 3D take, equivalent timed draw-list glyphs, and ending painting. The downloadable audio TTF contains oscillator tables, note events and the native mixer; the host passes clock and PCM only.</p>
-</main><script type="module" src="host.mjs?v=18"></script></body></html>
+</main><script type="module" src="host.mjs?v=19"></script></body></html>

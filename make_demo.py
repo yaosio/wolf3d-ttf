@@ -304,8 +304,13 @@ for yy in (-46,-16):
     box(0,yy,66,144,6,5,woodDark,woodLight,3)
 for xx in (-138,-70,70,138):
     box(xx,-47,66,7,40,7,woodDark)
-# Near edge is low and close to the viewer.
+# Matching near-side railing, divided around the boarding opening.
 box(0,-92,-110,146,8,5,woodLight,woodDark,3)
+for a,b in ((-144,24),(90,144)):
+    for yy in (-46,-16):
+        box((a+b)/2,yy,-110,(b-a)/2,6,5,woodDark,woodLight,2)
+for xx in (-138,-70,0,24,90,138):
+    box(xx,-47,-110,6,40,6,woodDark)
 for side in (-1,1):
     box(side*142,-48,-25,6,12,88,woodDark,woodLight,2)
     box(side*142,-21,-25,5,6,88,woodLight)
@@ -699,6 +704,22 @@ def continuous_glyph(motion,quads,lo,hi,near=28,far=6000):
     if motion=='cart':
         for i,v in ((3510,1),(3511,64),(3512,0),(3513,0),(3514,0),(3516,64)):a+=set_(i,push(v))
         a+=set_(3515,r(6199))+set_(3513,mul(sub(r(18),push(5400))+push(0)+op('MAX'),push(3))+push(46)+op('MIN'))
+    if motion.startswith(('horseLeg:','wheel:')):
+        kind,xx,yy,zz,phase=motion.split(':');xx,yy,zz,phase=map(int,(xx,yy,zz,phase))
+        for i,v in ((3510,2),(3514,yy),(3516,64)):a+=set_(i,push(v))
+        shift=mul(sub(r(18),push(5400))+push(0)+op('MAX'),push(3))+push(46)+op('MIN')
+        a+=set_(3513,add(push(xx),shift))+set_(3515,add(push(zz),r(6199)))
+        # The distance travelled turns wheel spokes and drives the horse gait.
+        stride=80 if kind=='horseLeg' else 157
+        a+=set_(6370,add(div(mul(add(r(6199),push(910)),push(256)),push(stride)),push(phase)))
+        a+=set_(6370,sub(r(6370),mul(div(r(6370),push(256))+op('FLOOR'),push(256))))
+        a+=r(6370)+push(0)+op('LT')+op('IF')+set_(6370,add(r(6370),push(256)))+op('EIF')
+        a+=set_(3512,add(r(6370),push(276))+op('RS'))
+        if kind=='horseLeg':
+            a+=set_(3512,mul(r(3512),push(16)))
+            a+=r(18)+push(round(.425*16384))+op('GTEQ')+op('IF')+set_(3512,push(0))+op('EIF')
+            a+=set_(3511,sub(push(64),mul(mul(r(3512),r(3512)),push(32))))
+        else:a+=set_(3511,add(r(6370),push(20))+op('RS'))
     if motion in ('dragon','wingL','wingR'):
         for i,v in ((3510,1),(3511,64),(3512,0),(3516,64)):a+=set_(i,push(v))
         # Fly overhead left to right; native time controls position and wing rotation.

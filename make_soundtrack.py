@@ -20,8 +20,8 @@ SECONDS=63
 TOTAL=RATE*SECONDS
 BLOCKS=(TOTAL+BLOCK-1)//BLOCK
 CYCLE=16384
-# Bass, two strings, plucked melody, impact/hoofbeat, air/fire/creak.
-WAVES=(0,1,1,2,0,0)
+# Bass, two strings, horn melody, plucked ostinato, low percussion, two ambience effects.
+WAVES=(0,1,1,3,2,0,0,0)
 VOICES=len(WAVES)
 def push(*v):return ['NPUSHW[ ]' if len(v)>8 else 'PUSHW[ ]',*map(str,v)]
 def op(s):return [s+'[ ]']
@@ -36,47 +36,86 @@ def freq(n):return 440*2**((n-69)/12)
 def clamp(x):return max(0,min(1,x))
 def fade(t,a,b,attack=.1,release=.25):
  return min(clamp((t-a)/attack),clamp((b-t)/release)) if a<=t<=b else 0
-# An original G-minor / Dorian score. Different harmony and motifs from
-# any game: long low notes, airy suspended chords, and a wandering pluck.
-CHORDS=[
- (0,43,58,62),(4,39,55,65),(9,48,58,67),(13,43,57,62),
- (17,41,60,65),(21,46,57,65),(25,39,55,62),(29,42,53,60),
- (32,43,58,63),(35,40,55,62),(38,42,57,63),(41,45,58,64),
- (44,43,58,62),(47,46,60,65),(50,41,57,65),(53,39,55,62),
- (57,43,58,69),(60,43,58,67),(63,43,58,67)]
-MELODY=[
- (4.5,67,.74),(5.5,69,.4),(6,70,1.0),(7.6,65,.7),
- (10,67,.56),(11,62,.42),(11.7,69,.86),(13.1,65,.65),
- (14,63,.48),(15,60,.72),(16,62,.7),(17.6,65,.5),
- (18.6,69,.46),(19.4,67,.82),(21.1,70,.5),(22,65,.6),
- (23.1,62,.85),(25,67,.7),(26.3,63,.6),(27.4,60,.9),
- (30,66,1.2),(32.1,67,.7),(33.2,63,.75),(35.2,65,.8),
- (37,62,.6),(38.2,69,.8),(40,63,.9),(42,64,1),
- (44.1,67,.35),(44.7,62,.35),(45.3,65,.35),(46.0,70,.52),
- (47.0,69,.42),(47.7,65,.4),(48.5,62,.6),(49.6,67,.4),
- (50.5,72,.42),(51.4,70,.38),(52.2,65,.55),(53.3,63,.5),
- (54.4,62,.45),(55.4,67,1.35),(57.4,70,.4),(58.1,69,.4),
- (58.8,65,.52),(59.8,62,.55),(60.8,67,1.8)]
+# Original heroic modal adventure theme in compound meter, with a 
+# deliberate change in tempo and orchestration at the dragon's entrance.
+# Note events are written here; all wave generation and mixing is native.
+# Each bar contains six eighth notes; None extends the preceding note.
+PROGRESSION=[
+ (43,58,62),(48,60,63),(41,57,65),(45,60,64),
+ (39,55,63),(43,58,62),(41,57,65),(38,57,66)]
+INTRO=[
+ (67,None,70,74,None,72),(75,None,72,70,None,67),(69,72,None,65,67,None)]
+TRAVEL=[
+ (70,None,74,72,None,67),(67,75,None,74,72,None),
+ (69,None,72,69,None,67),(65,69,None,72,74,None),
+ (75,None,70,67,None,65),(67,70,None,74,72,None),
+ (69,None,72,77,None,72),(69,66,None,62,67,None)]
+ATTACK_CHORDS=[
+ (43,58,62),(46,58,65),(41,57,65),(48,60,63),
+ (39,55,63),(38,57,66),(43,58,62),(48,55,64),
+ (38,57,66),(43,58,62)]
+ATTACK=[
+ (74,None,79,77,75,72),(70,74,77,74,None,72),
+ (69,72,77,76,72,69),(75,None,79,77,72,None),
+ (75,70,72,67,70,75),(74,69,66,69,74,78),
+ (79,None,74,77,75,70),(72,76,79,76,72,67),
+ (69,74,78,74,69,66),(67,None,70,74,None,67)]
+ESCAPE=[
+ (67,70,74,72,67,70),(75,None,72,70,67,63),
+ (65,69,72,77,72,69),(74,69,66,69,74,None),
+ (75,72,70,67,70,75),(74,None,72,70,67,65),
+ (69,72,66,62,67,None),(67,None,70,74,72,None)]
+OUTRO=[(70,None,74,72,None,67),(75,None,72,70,67,None)]
+# A cart travel march, then a galloping 6/8 battle and escape, then reprise.
+SECTIONS=[
+ (0,9,.5,PROGRESSION,INTRO,'intro'),
+ (9,30.6,.45,PROGRESSION,TRAVEL,'travel'),
+ (30.6,44,.28,ATTACK_CHORDS,ATTACK,'battle'),
+ (44,57,.315,ATTACK_CHORDS,ESCAPE,'escape'),
+ (57,63,.5,[(43,58,62),(43,55,67)],OUTRO,'outro')]
+def note_gate(age,length,attack=.055,release=.095):
+ return min(clamp(age/attack),clamp((length-age)/release)) if 0<=age<length else 0
 def control(t):
  if t>=SECONDS or t<0:return [(0,0)]*VOICES
- ix=max(i for i,(start,*_) in enumerate(CHORDS) if start<=t)
- start,bass,pad1,pad2=CHORDS[ix];end=CHORDS[min(ix+1,len(CHORDS)-1)][0]
- master=fade(t,0,63,.65,1.7)
- env=fade(t,start,end,.17,.26)
- tension=29<t<44
- escape=44<=t<57
- bassamp=(.17 if tension else .11 if escape else .085)*master*env
- padamp=(.065 if tension else .095)*master*env
- # Modulate pitch gently for bowed-string-like movement, not sampled audio.
- out=[(freq(bass),bassamp),(freq(pad1)*(1+.0018*sin(t*tau*4.7)),padamp),
-      (freq(pad2)*(1+.0024*sin(t*tau*5.1)),padamp*.78)]
- lead=(freq(67),0)
- for st,n,length in MELODY:
-  if st<=t<st+length:
-   q=(t-st)/length;lead=(freq(n),.16*master*min(1,q/.075)*max(0,1-q)**1.25)
-   break
+ start,end,eighth,chords,theme,mode=next(q for q in SECTIONS if q[0]<=t<q[1])
+ beat=(t-start)/eighth;bar=int(beat//6);slot=int(beat%6);fraction=beat%1
+ phase=(beat%6)*eighth;age=fraction*eighth
+ root,third,fifth=chords[bar%len(chords)]
+ active=mode in ('battle','escape')
+ master=fade(t,0,63,.45,1.5)
+ edge=min(1,(end-t)/.15,(t-start)/.12)
+ barenv=note_gate(phase,min(6*eighth,end-(start+bar*6*eighth)),.08,.12)
+ # Strong accented bass and chord stabs during the attack; a quiet 
+ # compound-meter pulse while the wagon travels.
+ accent=1 if slot in (0,3) else .66 if slot in (2,5) else .44
+ basspulse=(.40+.60*note_gate(age,eighth,.021,.1)*accent) if active else .83+.17*sin(phase/eighth*tau/3)
+ harmony=(.33+.67*note_gate(age,eighth,.03,.12)*accent) if active else .95
+ bassamp=(.16 if active else .11)*barenv*basspulse
+ padamp=(.108 if active else .091)*barenv*harmony
+ out=[(freq(root),bassamp*master),(freq(third)*(1+.0018*sin(t*tau*4.7)),padamp*master),
+      (freq(fifth)*(1+.0024*sin(t*tau*5.1)),padamp*.85*master)]
+ notes=theme[bar%len(theme)];k=slot
+ while k>0 and notes[k] is None:k-=1
+ n=notes[k];tail=k+1
+ while tail<6 and notes[tail] is None:tail+=1
+ melody_age=(beat%6-k)*eighth
+ lead_gate=note_gate(melody_age,(tail-k)*eighth,.035 if active else .06,.065 if active else .13)
+ lead=(freq(n or 67),(.182 if active else .135)*lead_gate*edge*master)
  out.append(lead)
- # Original score above is unchanged. Instead of a pitched pulse and
+ # Moving string/pluck ostinato, varying chord spelling rather than a drone.
+ arp=[root+12,fifth,third,fifth,root+24,third] if active else [root+12,fifth,third,root+12,third,fifth]
+ pluck=note_gate(age,eighth,.014,.10 if active else .15)*exp(-age/(.17 if active else .24))
+ arpamp=.122 if active else .068 if mode=='travel' else .035
+ out.append((freq(arp[slot]),arpamp*pluck*edge*master))
+ # Low toms play the accents; the pitched percussion is part of the score,
+ # separate from the softer environmental effects. No recorded samples.
+ drumenv=0
+ if active and slot in (0,2,3,5):
+  drumenv=min(1,age/.018)*exp(-age/.105)*(1 if slot in (0,3) else .62)
+ elif mode in ('travel','intro') and slot in (0,3):
+  drumenv=.38*min(1,age/.03)*exp(-age/.13)
+ out.append((46+37*exp(-age/.052),.17*drumenv*edge*master))
+ # Preserve the softened environmental mix. Instead of a pitched pulse and
  # repeating noise-table tone, effects are envelopes controlling two filtered
  # pseudorandom signals: a low, resonant impact bed and a softer mid-band texture.
  def pulse(age,attack,decay):
@@ -108,16 +147,17 @@ def control(t):
  if os.environ.get('SADIE_MUSIC_ONLY'):hit=air=0
  out.extend(((0,hit*master),(0,air*master)))
  return out
-# Only the three music oscillator shapes remain in the lookup table. Sound
+# Only the music oscillator shapes remain in the lookup table. Sound
 # effects are generated sample by sample, using two independently advancing
 # native modular pseudorandom states and low-pass filters.
 def shape(i,which):
  a=tau*i/256
  if which==0:return sin(a)
  if which==1:return .79*sin(a)+.14*sin(2*a)+.07*sin(3*a)
- return .64*sin(a)+.20*sin(2*a)+.11*sin(3*a)+.05*sin(5*a)
+ if which==2:return .64*sin(a)+.20*sin(2*a)+.11*sin(3*a)+.05*sin(5*a)
+ return .62*sin(a)+.24*sin(2*a)+.10*sin(3*a)+.04*sin(4*a)
 prep=[]
-for j in range(3):
+for j in range(4):
  for i in range(256):prep+=set_(64+j*256+i,push(round(4096*shape(i,j))))
 # Metadata registers 0=point index, 1=mix, 2=block index; voice slots 8+4*v.
 # gain is in Q20 so even long low-volume envelope ramps stay smooth.
@@ -135,7 +175,7 @@ def voice(v):
 
 # Native noise register layout: two 14/13-bit PRNG lanes, white, low-band,
 # additional low-pass, mid-band, temporary quotient. None touch music state.
-S1,S2,WHITE,LOW,BASS,MID,TMP=32,33,34,35,36,37,38
+S1,S2,WHITE,LOW,BASS,MID,TMP=40,41,42,43,44,45,46
 WARM=256
 NOISE_FN=0;WARM_FN=1
 def mod_update(reg,a,c,m):
@@ -153,7 +193,7 @@ noise+=set_(WHITE,mul(rd(S1)+mul(rd(S2),push(128))+op('ADD')+push(16382)+op('SUB
 noise+=filt(LOW,WHITE,5)+filt(BASS,LOW,4)+filt(MID,WHITE,20)
 def effect(v):
  g=8+4*v+2;dg=g+1
- if v==4:
+ if v==6:
   # Three-dimensional woody impact: soft low-pass body plus a little texture.
   lookup=add(mul(rd(BASS),push(320)),mul(rd(MID),push(45)))
  else:
@@ -191,7 +231,7 @@ for b in range(BLOCKS):
    asm+=set_(p,push(phases[v]))+set_(p+1,push(step))
    asm+=set_(p+2,mul(push(round(g0/64)),push(4096)))+set_(p+3,push(round((g1-g0)/BLOCK)))
   phases[v]=(phases[v]+step*BLOCK)%CYCLE
- if mask&48:
+ if mask&192:
   first=b*BLOCK-WARM
   asm+=set_(S1,push(affine_jump(109,1021,16384,6179,first)))
   asm+=set_(S2,push(affine_jump(75,0,8191,3511,first)))
@@ -200,9 +240,9 @@ for b in range(BLOCKS):
  if mask not in mask_fn:
   fn=2+len(mask_fn);mask_fn[mask]=fn
   f+=push(fn)+op('FDEF')+set_(1,push(0))
-  if mask&48:f+=push(NOISE_FN)+op('CALL')
+  if mask&192:f+=push(NOISE_FN)+op('CALL')
   for v in range(VOICES):
-   if mask>>v&1:f+=(voice(v) if v<4 else effect(v))
+   if mask>>v&1:f+=(voice(v) if v<6 else effect(v))
   f+=rd(0)+rd(1)+push(-4096)+op('MAX')+push(4096)+op('MIN')+op('SCFS')
   f+=set_(0,add(rd(0),push(1)))+op('ENDF')
  block_init.append((asm,mask_fn[mask]))
