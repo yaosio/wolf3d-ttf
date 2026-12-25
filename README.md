@@ -19,8 +19,7 @@ outlines per effect, a 3D point mesh, and native instructions which execute
 rotation, perspective divide, depth dependent point size, and screen-space
 outline placement. Character selection merely supplies rotation parameters.
 
-The downloadable HTML proof page uses only text and CSS to display the glyphs,
-not JavaScript, WebAssembly, canvas rendering, video, or pre-rendered frames.
+The [pure font viewer](https://yaosio.github.io/wolf3d-ttf/dist/native.html) uses text and CSS only. Chromium on the tested cloud browser and Android phone ignored TrueType hints; five native hint test fonts confirmed the issue. The [portable autoplay demo](https://yaosio.github.io/wolf3d-ttf/dist/) therefore uses stock FreeType 2.14.3 compiled to WASM, with an explicitly tiny host in dist/host.mjs. The host chooses frame characters on a clock and copies the FreeType bitmap; it contains no geometry, projection, animation effect or game code. FreeType is pinned to the immutable npm release @zkl2333/freetype-wasm@2.14.3. Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.
 There is no custom host necessary for individual glyph frames. A normal font
 renderer is required, as with every TTF. A plain font has no clock or keyboard
 API, so it cannot advance frame numbers on its own.
@@ -37,8 +36,7 @@ Verification uses unmodified FreeType, explicitly enabling native hinting and
 pedantic error checking. It asserts all unhinted outlines within an effect
 are identical, while the hinted outlines vary. FreeType's ClearType
 compatibility opt-out, INSTCTRL selector 3, is used for horizontal point moves.
-The first tests were on FreeType 2.13.2; native browser compatibility is still
-to be tested. Browser and OS hinting policies may differ.
+The first tests were on FreeType 2.13.2; stock native and FreeType-WASM verification passed. Browser and OS hinting policies differ; the pure CSS version is designed to visibly expose this.
 
 See experiments/cvt_probe.py for a separate native CVT addressing experiment
 with 1,500,001 entries (about 6 MB of runtime CVT memory; glyph writes are not
