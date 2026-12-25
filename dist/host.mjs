@@ -2,7 +2,7 @@
 // The character code and a normalized scene clock are the only font inputs.
 import initFreeType from 'https://cdn.jsdelivr.net/npm/@zkl2333/freetype-wasm@2.14.3/dist/index.mjs';
 const stage=document.querySelector('.stage'),display=document.querySelector('#raster'),caption=document.querySelector('#renderer-status');
-const ft=await initFreeType(),face=ft.newFace(new Uint8Array(await (await fetch('./skyrim-cinematic.ttf?v=13')).arrayBuffer()));
+const ft=await initFreeType(),face=ft.newFace(new Uint8Array(await (await fetch('./skyrim-cinematic.ttf?v=14')).arrayBuffer()));
 const rendererLabel='FreeType '+ft.version().join('.')+' • native TrueType bytecode • bitmap transport only';
 caption.textContent=rendererLabel;
 const ctx=display.getContext('2d'),m=ft.module,axis=m._malloc(4);
@@ -20,8 +20,10 @@ document.querySelector('#resume').addEventListener('click',()=>{start=performanc
 function draw(code,phase){
  m.setValue(axis,Math.round(phase*65536),'i32');
  if(m.ccall('FT_Set_Var_Design_Coordinates','number',['number','number','number'],[face.ptr,1,axis]))throw Error('TIME axis rejected');
- const g=face.loadGlyph({char:code,flags:32768|128|1048576});
- ctx.clearRect(0,0,size,size);if(!g.width||!g.rows)return;
+ let g=face.loadGlyph({char:code,flags:32768|128|1048576});
+ if((!g.width||!g.rows||g.pixelMode!==7)&&code>=0xE120&&code<0xE138){g=face.loadGlyph({char:0xE10F,flags:32768|128|1048576});}
+ if(!g.width||!g.rows||g.pixelMode!==7)throw Error('Native color glyph has no valid bitmap');
+ ctx.clearRect(0,0,size,size);
  const pixels=ctx.createImageData(g.width,g.rows),buf=g.buffer,dst=pixels.data;
  for(let y=0;y<g.rows;y++)for(let x=0;x<g.width;x++){
    const row=(g.pitch>=0?y:g.rows-1-y)*Math.abs(g.pitch),j=(y*g.width+x)*4;
@@ -46,6 +48,7 @@ function tick(now){
    const level=Math.min(16,Math.floor(phase/.17*16));
    phase=level===16?1:(level+.5)*.17/16;
   }
+  if(code===0xE10F)code=0xE120+Math.min(23,Math.floor(phase*24));
   const key=code+':'+Math.floor(phase*1024);
   if(key!==last){
    try{draw(code,phase);caption.textContent=rendererLabel;}

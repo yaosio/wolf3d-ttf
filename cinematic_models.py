@@ -18,6 +18,10 @@ def box(cx,cy,cz,hx,hy,hz,dst,shade=None,tiles=1):
                 a=-hu+2*hu*k/tiles;b=-hv+2*hv*j/tiles;aa=a+2*hu/tiles;bb=b+2*hv/tiles
                 g=shade if shade is not None and ((j+k)%2 or n[1]<0) else dst
                 quad(g,pt(a,b),pt(aa,b),pt(aa,bb),pt(a,bb))
+def decal(dst,axis,sign,cx,cy,cz,w,h):
+    if axis=='z':q=((cx-w,cy-h,cz),(cx-w,cy+h,cz),(cx+w,cy+h,cz),(cx+w,cy-h,cz));reverse=sign>0
+    else:q=((cx,cy-h,cz-w),(cx,cy-h,cz+w),(cx,cy+h,cz+w),(cx,cy+h,cz-w));reverse=sign>0
+    dst.append(tuple(tuple(round(i) for i in pt) for pt in (q[::-1] if reverse else q)))
 def roof(x,y,z,w,d,h,roofGroup,dark):
     a=(x-w,y,z-d);b=(x+w,y,z-d);c=(x+w,y,z+d);e=(x-w,y,z+d)
     p=(x,y+h,z-d);q=(x,y+h,z+d)
@@ -33,7 +37,7 @@ def town(inside=False):
     wood=g('wood','world','#574035');plaster=g('plaster','world','#B19D83')
     roofs=g('roof','world','#693F42');roofdark=g('roofShade','world','#432C31')
     flag=g('banner','world','#8C383A');gold=g('accent','world','#D1AA65')
-    people=g('travelers','world','#536477');faces=g('faces','world','#D6AD86')
+    people=g('travelers','world','#536477');faces=g('faces','world','#D6AD86');glass=g('windows','world','#405363');trim=g('timberTrim','world','#46372E');roofline=g('roofRidge','world','#A37758')
     for i in range(9):
         x=-800+i*190;z=1900+(i%2)*100
         tri(sky,(x-200,-90,z),(x,200+i%3*130,z),(x+220,-90,z))
@@ -47,29 +51,42 @@ def town(inside=False):
             quad(road,(x,-93,z),(x,-93,z+100),(x+40,-93,z+100),(x+40,-93,z))
     # Stone gate and crenellated towers, a genuinely open central arch.
     for side in (-1,1):
-        box(side*145,40,520,56,135,60,stone,stone2,3)
-        box(side*145,178,520,65,12,68,stone2,stone,2)
+        box(side*235,40,520,56,135,60,stone,stone2,3)
+        box(side*235,178,520,65,12,68,stone2,stone,2)
         for dx in (-48,0,48):
-            for dz in (-50,50):box(side*145+dx,200,520+dz,11,20,10,stone,stone2)
-        box(side*255,0,520,62,95,34,stone,stone2,3)
+            for dz in (-50,50):box(side*235+dx,200,520+dz,11,20,10,stone,stone2)
+        box(side*345,0,520,62,95,34,stone,stone2,3)
     # Gate upper arch as angled lintel sections leaving central passage.
-    box(0,116,520,92,22,34,stone,stone2,3)
-    box(-77,71,520,15,32,34,stone2,stone)
-    box(77,71,520,15,32,34,stone2,stone)
+    box(0,116,520,180,22,34,stone,stone2,3)
+    box(-165,71,520,15,32,34,stone2,stone)
+    box(165,71,520,15,32,34,stone2,stone)
     for side in (-1,1):
         # Burgundy flags on the approach side.
-        box(side*145,95,458,20,45,3,flag)
-        box(side*145,90,454,8,12,1,gold)
+        box(side*235,95,458,20,45,3,flag)
+        box(side*235,90,454,8,12,1,gold)
     # Village houses and square beyond the gate.
     for j in range(4):
         for side in (-1,1):
-            x=side*(165+(j%2)*25);z=720+j*175
+            x=side*(222+(j%2)*28);z=720+j*175
             box(x,-18,z,57,75,66,plaster,wood,2)
             roof(x,57,z,68,76,58,roofs,roofdark)
             box(x,-47,z-67,18,46,2,wood)
-            for dx in (-31,31):box(x+dx,3,z-68,9,12,2,wood)
+            for dx in (-31,31):
+                decal(wood,'z',-1,x+dx,3,z-67,11,15)
+                decal(glass,'z',-1,x+dx,3,z-69,7,11)
+                decal(trim,'z',-1,x+dx,3,z-71,1,11);decal(trim,'z',-1,x+dx,3,z-71,7,1)
+            # Visible timber framing on all four walls and a ridge on the roof.
+            for dz in (-66,66):
+                decal(trim,'z',1 if dz>0 else -1,x,-69,z+dz*1.03,59,4);decal(trim,'z',1 if dz>0 else -1,x,45,z+dz*1.03,59,4)
+                for dx in (-54,54):decal(trim,'z',1 if dz>0 else -1,x+dx,-19,z+dz*1.03,4,74)
+            for dx in (-57,57):
+                decal(trim,'x',1 if dx>0 else -1,x+dx*1.03,-69,z,67,4);decal(trim,'x',1 if dx>0 else -1,x+dx*1.03,45,z,67,4)
+                # Side windows face the street as well as the front.
+                decal(wood,'x',1 if dx>0 else -1,x+dx*1.04,8,z,16,17);decal(glass,'x',1 if dx>0 else -1,x+dx*1.09,8,z,11,12)
+                decal(trim,'x',1 if dx>0 else -1,x+dx*1.12,8,z,1,12);decal(trim,'x',1 if dx>0 else -1,x+dx*1.12,8,z,11,1)
+            box(x,116,z,4,3,77,roofline)
     # Simple figures in the square: original uniform silhouettes, no game assets.
-    for i,(x,z) in enumerate(((-55,910),(50,960),(-75,1100),(70,1160),(0,1230))):
+    for i,(x,z) in enumerate(((-125,910),(125,960),(-127,1100),(126,1160),(75,1230))):
         box(x,-48,z,12,32,9,people)
         box(x,-9,z,10,11,10,faces)
         box(x-8,-82,z,5,12,6,wood);box(x+8,-82,z,5,12,6,wood)

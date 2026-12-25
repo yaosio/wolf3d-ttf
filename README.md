@@ -5,7 +5,7 @@ All artwork, models, native font programs and the parody title design are
 original (with openly licensed DejaVu Serif for lettering). No original game
 assets, screenshots, or game soundtrack are included.
 
-[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=13) ·
+[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=14) ·
 [Download the actual native TrueType font](dist/skyrim-cinematic.ttf) ·
 [Download the offline ZIP](dist/sadie-demo-offline.zip) (unzip and open the HTML)
 
@@ -15,10 +15,8 @@ alley, and a retro parody end card: **Buy Skyrim please**. No player controls.
 
 ## What really runs inside the font
 
-The public cinematic TTF contains only the four scene glyphs and three
-static previews. All moving 3D geometry, camera motion, native variable Time-axis
-animation, wing flapping, ballistic fire (native velocity, gravity, and lifetime), perspective, back-face culling,
-and fades are computed by the native TrueType virtual machine. COLR/CPAL
+The public cinematic TTF contains title cards, the full 48-second 3D scene, 24 equivalent timed draw-list glyphs, the ending painting, and three static previews. All moving 3D geometry, camera motion, native variable Time-axis
+animation, wing flapping, ballistic fire (native velocity, gravity, recycled emitters, lifetime and ground contact), perspective, camera-space polygon clipping against near/far and all four frustum sides, depth-band occlusion, back-face culling, and fades are computed by the native TrueType virtual machine. COLR/CPAL
 palette layers rasterize the output quads. The original generated ending
 illustration is stored in the TTF as 64 static color-outline layers with
 native fade-in, not a PNG or screenshot fetched by the player.
@@ -39,6 +37,7 @@ python -m pip install fonttools freetype-py pillow
 python make_demo.py
 python make_cinematic.py
 python verify_cinematic.py
+python verify_visibility.py
 npm install
 python make_offline.py
 ```
@@ -47,7 +46,9 @@ python make_offline.py
 experiments (text/torus/city/plasma/stars/tunnel/cube), and the separate
 `make_cinematic.py` extracts only the cinematic characters and required
 color layers. The previous research demo is preserved in Git history.
-`cinematic_models.py` contains object-space 3D meshes, never projected frames. `continuous_models.py` connects all the action in one coordinate system with a continuous native-interpolated camera track; no scene-code switch occurs during the 48-second 3D shot.
+`cinematic_models.py` contains object-space 3D meshes, never projected frames. `continuous_models.py` connects all the action in one coordinate system with a continuous shape-preserving native-interpolated camera track. The camera stays inside the cart until the dismount. The village houses have closed walls, street-facing windows and timber details, and the road extends through the gate.
+
+`native_clip.py` implements a native camera-space polygon clipper: a quad is clipped against all six view/depth planes, then projected. Seven far-to-near depth bands are computed by the font, reducing incorrect painter's-order overlaps. This is depth-slab rendering, not a full per-pixel Z-buffer; faces within the same slab can still overlap approximately. `visibility.py` creates a conservative object-space visibility index: the 24 draw-list characters omit only layers bounded outside the camera frustum/depth interval. All use the **same uninterrupted global Time axis**; choosing the next draw-list character does not change the scene, camera or pixel calculations. The full unfiltered glyph U+E10F is available as an independent reference. Native bounding-sphere rejection and a fast-path for unclipped faces reduce the interpreter work. `verify_visibility.py` checks draw-list output against the full native scene.
 `verify_cinematic.py` independently checks pixel-identical native FreeType
 renders of the development font and public subset at many Time-axis values.
 
@@ -55,7 +56,7 @@ Title lettering derives from DejaVu Serif; see assets/DEJAVU-LICENSE.txt.
 Ending art is an original generated parody illustration, vectorized into font
 outlines from assets/ending-art-indexed.png.
 
-Current one-take edition: 480 stock FreeType WASM loads at three resolutions had zero errors. The continuous shot averaged 29.43 ms at 160 px, 30.61 ms at 256 px, and 40.85 ms at 480 px on the cloud test CPU (excluding browser display). Each projectile follows native velocity and gravitational acceleration, grows with age, and has a finite lifetime and ground clamp. This is analytical particle motion, not a rigid-body collision engine.
+The earlier one-take edition (before native view clipping and depth bands) averaged 29.43 ms at 160 px, 30.61 ms at 256 px, and 40.85 ms at 480 px in stock FreeType WASM on the cloud test CPU. The new renderer performs considerably more work for correct perspective and occlusion, and uses a conservative visibility index, native bounding-sphere culling and a clipping fast path to keep rendering tractable. The new optimized native renderer matched all 216 tested frames (72 per resolution at 160, 256 and 480 px) pixel-for-pixel against the unoptimized depth-band implementation. Mean native CPU time in that comparison fell from 91.34 ms to 55.57 ms. Current stock WASM averages for the continuous shot: 43.28 ms at 160 px, 51.20 ms at 256 px and 79.63 ms at 480 px, on the cloud test CPU, excluding bitmap transport. Actual mobile speed varies. Each projectile follows native velocity and gravitational acceleration, grows with age, and shrinks to an ember on contacting the ground. This is analytical particle motion, not a general rigid-body collision engine.
 
 Previous multi-scene edition performance: 840 stock FreeType WASM scene loads across 160, 256 and 480 px (40 phase values for each of seven scenes at each resolution) had zero rejected glyphs. At 256 px on the cloud runtime the moving scenes took about 9–24 ms per glyph, while the 64-layer still end card was about 47 ms. The player displays each of the sixteen native fade steps once, then retains the actual rendered end-card bitmap, avoiding unnecessary repeated rasterization. This is clock scheduling and display caching only; the font computes all fades. See experiments/benchmark_cinematic_wasm.mjs.
 

@@ -8,7 +8,7 @@ let failures=[];for(const size of [160,256,480]){
   let t=performance.now();
   for(let i=0;i<40;i++){
     m.setValue(p,Math.round((i+.419)*65536/40),'i32');m.ccall('FT_Set_Var_Design_Coordinates','number',['number','number','number'],[f.ptr,1,p]);
-    try{const g=f.loadGlyph({char:ch,flags:32768|128|1048576});if(g.pixelMode!==7)failures.push([size,ch,i,'color']);}catch(e){failures.push([size,ch,i,String(e)])}
+    try{const g=f.loadGlyph({char:ch===0xe10f?0xe120+Math.floor((i+.419)*24/40):ch,flags:32768|128|1048576});if(g.pixelMode!==7||!g.width||!g.rows)failures.push([size,ch,i,'color']);}catch(e){failures.push([size,ch,i,String(e)])}
   }
   console.log(size,ch.toString(16),((performance.now()-t)/40).toFixed(2),'ms/frame');
  }

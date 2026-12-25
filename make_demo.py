@@ -367,14 +367,24 @@ cart_palette=['#536B9B','#ECF4FF','#B5CCD8','#304D3D','#97866D','#684D32','#274F
 continuous_groups=continuous(cart_groups,cart_palette)
 cinematic_scenes['liveContinuous']=[g[:4] for g in continuous_groups]
 scene_first=cart_first+len(cart_groups)
+from native_clip import build_clipper
+clipcode,clipquad_fn,clipfuncs=build_clipper(scene_first,push,op,rd,wr,set_,add,sub,mul,div,scale,project)
+f+=clipcode;scene_first+=clipfuncs
 scene_meshes={};scene_defs=[]
 for scene,models in cinematic_scenes.items():
     for name,motion,color,quads in models:
-        key=tuple(quads)
+        key=(scene=="liveContinuous",tuple(quads))
         if key in scene_meshes:continue
-        fn=scene_first+len(scene_defs);scene_meshes[key]=fn;scene_defs.append((fn,quads))
+        fn=scene_first+len(scene_defs);scene_meshes[key]=fn;scene_defs.append((fn,quads,key[0]))
         f+=push(fn)+op('FDEF')
-        for j,q in enumerate(quads):f+=push(*[c for pp in q for c in pp],4*j,quad_fn)+op('CALL')
+        for j,q in enumerate(quads):
+            if key[0]:
+                from math import ceil,sqrt
+                c=[round(sum(p[axis] for p in q)/4) for axis in range(3)]
+                radius=ceil(1.10*max(sqrt(sum((p[axis]-c[axis])**2 for axis in range(3))) for p in q))+5
+                f+=push(*c,radius,clipquad_fn+3)+op('CALL')+op('IF')
+            f+=push(*[c for pp in q for c in pp],(10 if key[0] else 4)*j,clipquad_fn if key[0] else quad_fn)+op('CALL')
+            if key[0]:f+=op('EIF')
         f+=op('ENDF')
 def placeholder(mesh):
     N=len(mesh)
@@ -603,11 +613,17 @@ for j in range(16):
 # Both the attack and approach share the original town mesh functions.
 screen_palette=[];new_colors={}
 scene_color_base=26+len(cart_groups)+16+4
-for fn,quads in scene_defs:
-    p=TTGlyphPen(None)
-    for q in quads:
-        p.moveTo((20,20));p.lineTo((21,20));p.lineTo((21,21));p.lineTo((20,21));p.closePath()
-    glyphs[f'meshScene{fn}']=p.glyph()
+for fn,quads,clipped in scene_defs:
+    if clipped:
+        from fontTools.ttLib.tables._g_l_y_f import Glyph,GlyphCoordinates
+        from array import array
+        g=Glyph();g.numberOfContours=len(quads);g.coordinates=GlyphCoordinates([(0,0)]*(10*len(quads)));g.endPtsOfContours=[10*i+9 for i in range(len(quads))];g.flags=array('B',[1]*(10*len(quads)));g.program=make_program([])
+        glyphs[f'meshScene{fn}']=g
+    else:
+        p=TTGlyphPen(None)
+        for q in quads:
+            p.moveTo((20,20));p.lineTo((21,20));p.lineTo((21,21));p.lineTo((20,21));p.closePath()
+        glyphs[f'meshScene{fn}']=p.glyph()
 # Shared native interpolation. Eight channels of 258 world-space control values.
 pose_base=4112;pose_stride=258
 pose_fn=scene_first+len(scene_defs)
@@ -616,44 +632,70 @@ f+=set_(6191,add(r(6190),r(19)))
 f+=set_(6192,add(r(19),push(1))+r(6190)+op('ADD'))
 f+=add(r(6191)+op('RS'),mul(sub(r(6192)+op('RS'),r(6191)+op('RS')),r(6193)))+op('ENDF')
 def pose_value(i):return push(pose_base+pose_stride*i,pose_fn)+op('CALL')
-def continuous_glyph(motion,quads,lo,hi):
-    fn=scene_meshes[tuple(quads)];base=f'meshScene{fn}';p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
+# Invisible placeholder for the caption, even after native dialogue ends.
+from fontTools.ttLib.tables._g_l_y_f import Glyph,GlyphCoordinates
+from array import array
+capN=len(next(g[2] for g in cart_groups if g[0]=='caption'))
+g=Glyph();g.numberOfContours=capN;g.coordinates=GlyphCoordinates([(0,0)]*(4*capN));g.endPtsOfContours=[4*i+3 for i in range(capN)];g.flags=array('B',[1]*(4*capN));g.program=make_program([]);glyphs['meshContinuousCaption']=g
+def continuous_glyph(motion,quads,lo,hi,near=28,far=6000):
+    if motion=='caption':
+        idx=next(i for i,g in enumerate(cart_groups) if g[0]=='caption');fn=cart_first+idx;base='meshContinuousCaption'
+    else:fn=scene_meshes[True,tuple(quads)];base=f'meshScene{fn}'
+    p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
     a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
     a+=set_(19,mul(r(18)+op('FLOOR'),push(1)))+set_(6193,sub(r(18),r(18)+op('FLOOR')))
     a+=r(18)+push(round(lo*16384))+op('GTEQ')+r(18)+push(round(hi*16384))+op('LTEQ')+op('AND')+op('IF')
     for i,j in ((1556,0),(1557,1),(1558,2),(0,3),(1,4),(2,5),(3,6)):a+=set_(i,pose_value(j))
-    a+=set_(17,push(320))+set_(3495,push(0))+set_(3510,push(0))
+    a+=set_(17,push(320))+set_(3495,push(0))+set_(3510,push(0))+set_(6221,push(near))+set_(6222,push(far))
     if motion=='caption':
         for i,v in ((1556,0),(1557,0),(1558,0),(0,64),(1,0),(2,64),(3,0),(17,0)):a+=set_(i,push(v))
     if motion=='cart':
         for i,v in ((3510,1),(3511,64),(3512,0),(3513,0),(3514,0),(3516,64)):a+=set_(i,push(v))
-        a+=set_(3515,pose_value(7))+set_(3513,mul(sub(r(18),push(6554))+push(0)+op('MAX'),push(3))+push(60)+op('MIN'))
+        a+=set_(3515,pose_value(7))+set_(3513,mul(sub(r(18),push(5400))+push(0)+op('MAX'),push(3))+push(46)+op('MIN'))
     if motion in ('dragon','wingL','wingR'):
         for i,v in ((3510,1),(3511,64),(3512,0),(3516,64)):a+=set_(i,push(v))
         # Fly overhead left to right; native time controls position and wing rotation.
-        a+=set_(3513,sub(div(mul(sub(r(18),push(8847)),push(680)),push(5243)),push(340)))
-        a+=set_(3514,add(push(245),mul(wave(scale(r(19),2)),push(18))))
-        a+=set_(3515,sub(push(1510),div(mul(sub(r(18),push(8847)),push(160)),push(5243))))
+        a+=set_(3513,sub(div(mul(sub(r(18),push(7373)),push(540)),push(5407)),push(270)))
+        a+=set_(3514,add(push(225),mul(wave(scale(r(19),2)),push(14))))
+        a+=set_(3515,sub(push(1660),div(mul(sub(r(18),push(7373)),push(85)),push(5407))))
         if motion in ('wingL','wingR'):
             a+=set_(3511,add(r(19),push(3600))+op('RS'))+set_(3512,add(r(19),push(3856))+op('RS')+(op('NEG') if motion=='wingR' else []))
     if motion.startswith('particle'):
-        i=int(motion[8:]);birth=round((.60+i*.004)*16384)
-        # Age in Q6 seconds over a 48-second take. Ballistic displacement
-        # v*t + a*t^2/2, with downward gravity; source is dragon's moving mouth.
-        a+=set_(6194,div(mul(sub(r(18),push(birth)),push(3072)),push(16384)))
+        i=int(motion[8:]);birth=round((.515+i*(.0625/24))*16384)
+        # 24 emitter lanes are recycled every three seconds. The native
+        # interpreter finds the true spawn time and the moving dragon's mouth.
+        # Each lane integrates an independent ballistic trajectory; emissions
+        # cease after the attack rather than being abruptly deleted midflight.
+        a+=set_(6196,add(push(birth),scale(div(sub(r(18),push(birth)),push(1024))+op('FLOOR'),16)))
+        a+=r(6196)+r(18)+op('GT')+op('IF')+set_(6196,sub(r(6196),push(1024)))+op('EIF')
+        a+=set_(6194,div(mul(sub(r(18),r(6196)),push(3072)),push(16384)))
         a+=set_(6195,mul(r(6194),r(6194)))
-        a+=r(6194)+push(190)+op('LTEQ')+op('IF')
+        a+=r(6196)+push(round(.705*16384))+op('LTEQ')+r(6194)+push(192)+op('LTEQ')+op('AND')+op('IF')
         for j,v in ((3510,1),(3511,64),(3512,0),(3516,64)):a+=set_(j,push(v))
-        x0=round((birth-8847)*680/5243-340);z0=round(1510-(birth-8847)*160/5243-130)
-        a+=set_(3513,add(push(x0),mul(r(6194),push((i%5-2)*13))))
-        a+=set_(3514,sub(sub(push(242),mul(r(6194),push(18))),mul(r(6195),push(28)))+push(-88)+op('MAX'))
-        a+=set_(3515,sub(push(z0),mul(r(6194),push(90+i%4*16))))
-        a+=set_(3516,add(push(42),mul(r(6194),push(10)))+push(80)+op('MIN'))
-    a+=set_(4,op('MPPEM'))+push(fn)+op('CALL')
+        a+=set_(6197,sub(div(mul(sub(r(6196),push(7373)),push(540)),push(5407)),push(270)))
+        a+=set_(6198,sub(push(1530),div(mul(sub(r(6196),push(7373)),push(85)),push(5407))))
+        a+=set_(3513,add(r(6197),mul(r(6194),push((i%7-3)*14))))
+        a+=set_(3514,sub(sub(add(push(227),mul(wave(scale(mul(r(6196)+op('FLOOR'),push(1)),2)),push(14))),mul(r(6194),push(14))),mul(r(6195),push(28)))+push(-75)+op('MAX'))
+        a+=set_(3515,sub(r(6198),mul(r(6194),push(36+i%4*9))))
+        a+=set_(3516,add(push(36),mul(r(6194),push(14)))+push(78)+op('MIN'))
+        # Contact with the street: shrink to a hot ember at ground level.
+        a+=r(3514)+push(-75)+op('LTEQ')+op('IF')+set_(3516,push(24))+op('EIF')
+    # Conservative camera-space sphere/frustum rejection. No time-based
+    # disappearance of static objects; world geometry stays in the font.
+    from math import ceil,sqrt
+    mins=[min(v[j] for q in quads for v in q) for j in range(3)]
+    maxs=[max(v[j] for q in quads for v in q) for j in range(3)]
+    center=[round((u+v)/2) for u,v in zip(mins,maxs)]
+    rad=ceil(sqrt(sum(max(abs(u-c),abs(v-c))**2 for u,v,c in zip(mins,maxs,center))))+6
+    if motion.startswith('particle'):rad=rad*2
+    a+=push(*center,clipquad_fn-5)+op('CALL')
+    a+=add(r(13),push(rad))+push(near)+op('GTEQ')+sub(r(13),push(rad))+push(far)+op('LTEQ')+op('AND')
+    for j in (9,11):a+=r(j)+op('ABS')+add(mul(r(13),push(40)),push(round(rad*1.7)))+op('LTEQ')+op('AND')
+    a+=op('IF')+set_(4,op('MPPEM'))+push(fn)+op('CALL')+op('EIF')
     if motion.startswith('particle'):a+=op('EIF')
     a+=op('EIF');g.program=make_program(a);return g
 def scene_glyph(scene,motion,quads):
-    fn=scene_meshes[tuple(quads)];base=f'meshScene{fn}';p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
+    fn=scene_meshes[False,tuple(quads)];base=f'meshScene{fn}';p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
     a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
     a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
     for i,v in enumerate((64,0,64,0)):a+=set_(i,push(v))
@@ -688,9 +730,24 @@ def scene_glyph(scene,motion,quads):
 for scene,models in cinematic_scenes.items():
     if scene=='liveContinuous':
         glyphs[scene]=TTGlyphPen(None).glyph();colr[scene]=[]
-        for i,(name,motion,color,quads,lo,hi) in enumerate(continuous_groups):
+        from visibility import possible,CHUNKS
+        visibility_cache={};visibility_layers=[]
+        # Background gradient and true polygon depth slices. All geometry and
+        # slice classification take place in the interpreter, not the player.
+        skycolors=['#A4B4BB','#97A9B9','#899DB5','#7B92AE','#7187A6','#687DA0','#607397','#576990']
+        for i,color in enumerate(skycolors):
             if color not in new_colors:new_colors[color]=scene_color_base+len(screen_palette);screen_palette.append(color)
-            lname=f'{scene}.color{i}';glyphs[lname]=continuous_glyph(motion,quads,lo,hi);colr[scene].append((lname,new_colors[color]))
+            p=TTGlyphPen(None);polygon(p,(0,i*128),(1024,i*128),(1024,(i+1)*128),(0,(i+1)*128));name=f'continuousSky{i}';glyphs[name]=p.glyph();colr[scene].append((name,new_colors[color]))
+        background=[g for g in continuous_groups if g[1]=='background'];solid=[g for g in continuous_groups if g[1] not in ('background','caption')];captions=[g for g in continuous_groups if g[1]=='caption']
+        def layer(g,near,far,tag):
+            name,motion,color,quads,lo,hi=g
+            if color not in new_colors:new_colors[color]=scene_color_base+len(screen_palette);screen_palette.append(color)
+            lname=f'{scene}.{tag}.{name}';glyphs[lname]=continuous_glyph(motion,quads,lo,hi,near,far);colr[scene].append((lname,new_colors[color]));visibility_layers.append((g,near,far,(lname,new_colors[color])))
+        for i,g in enumerate(background):layer(g,28,6000,f'background{i}')
+        bounds=[28,85,160,290,510,900,1800,6000]
+        for z in reversed(range(len(bounds)-1)):
+            for i,g in enumerate(solid):layer(g,bounds[z],bounds[z+1]+2,f'z{z}_{i}')
+        for i,g in enumerate(captions):layer(g,28,6000,f'caption{i}')
         for j in range(16):
             # Native open/close fade on the continuous take, not a scene cut.
             p=TTGlyphPen(None);p.moveTo((0,0));p.lineTo((1,0));p.lineTo((1,1));p.lineTo((0,1));p.closePath();g=p.glyph()
@@ -702,6 +759,12 @@ for scene,models in cinematic_scenes.items():
                 a+=[f'SVTCA[{axis}]']
                 for k,sign in enumerate(signs):a+=push(k)+(scale(r(4),64) if sign else push(0))+op('SCFS')
             a+=op('EIF');g.program=make_program(a);name=f'continuousFade{j}';glyphs[name]=g;colr[scene].append((name,26+len(cart_groups)+j))
+        # The full unsplit reference remains available as E10F. Playback uses
+        # equivalent conservative draw lists, always with the SAME global phase.
+        for k in range(CHUNKS):
+            name=f'liveContinuousChunk{k}';glyphs[name]=TTGlyphPen(None).glyph()
+            colr[name]=colr[scene][:8]+[layer for g,near,far,layer in visibility_layers if possible(g,k,near,far,visibility_cache)]+colr[scene][-16:]
+        print('layers full',len(colr[scene]),'chunk range',min(len(colr[f'liveContinuousChunk{k}']) for k in range(CHUNKS)),max(len(colr[f'liveContinuousChunk{k}']) for k in range(CHUNKS)))
         continue
     glyphs[scene]=scene_glyph(scene,models[0][1],models[0][3]);colr[scene]=[]
     for i,(name,motion,color,quads) in enumerate(models):
@@ -751,7 +814,7 @@ glyphs['liveEnding']=TTGlyphPen(None).glyph();colr['liveEnding']=end_layers+[(f'
 names=list(glyphs)
 fb=FontBuilder(1024,isTTF=True)
 fb.setupGlyphOrder(names)
-fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'cartPreview',0xE108:'liveStudio',0xE109:'liveSkyrim',ord('#'):'studioPreview',ord('$'):'skyrimPreview',0xE10B:'liveHelgen',0xE10C:'liveDragon',0xE10D:'liveEscape',0xE10E:'liveEnding',0xE10F:'liveContinuous'})
+fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'cartPreview',0xE108:'liveStudio',0xE109:'liveSkyrim',ord('#'):'studioPreview',ord('$'):'skyrimPreview',0xE10B:'liveHelgen',0xE10C:'liveDragon',0xE10D:'liveEscape',0xE10E:'liveEnding',0xE10F:'liveContinuous',**{0xE120+k:f'liveContinuousChunk{k}' for k in range(24)}})
 fb.setupGlyf(glyphs)
 from fontTools.colorLib.builder import buildCOLR,buildCPAL
 fb.font['COLR']=buildCOLR(colr,version=0,glyphMap=fb.font.getReverseGlyphMap())
@@ -784,7 +847,7 @@ for i in range(258):
 prep=newTable('prep');prep.program=make_program(pr);fb.font['prep']=prep
 fb.setupMaxp()
 fp=newTable('fpgm');fp.program=make_program(f);fb.font['fpgm']=fp
-maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=6200;maxp.maxFunctionDefs=scene_first+len(scene_defs)+1;maxp.maxSizeOfInstructions=8192
+maxp=fb.font['maxp'];maxp.maxStackElements=128;maxp.maxStorage=6400;maxp.maxFunctionDefs=scene_first+len(scene_defs)+1;maxp.maxSizeOfInstructions=8192
 # Grid fitting on for all font sizes.
 from fontTools.ttLib.tables._g_a_s_p import table__g_a_s_p
 gasp=newTable('gasp');gasp.gaspRange={65535:0x000F};fb.font['gasp']=gasp

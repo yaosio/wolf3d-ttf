@@ -31,7 +31,7 @@ js=js.replace('await initFreeType()','await initFreeType({wasmBinary:embeddedWas
 js=re.sub(r"new Uint8Array\(await \(await fetch\('\./skyrim-cinematic\.ttf\?v=\d+'\)\)\.arrayBuffer\(\)\)","embeddedFont",js)
 html=(DIST/'index.html').read_text()
 html=re.sub(r'@font-face\{font-family:Sadie;src:url\(skyrim-cinematic\.ttf\?v=\d+\) format\("truetype"\);font-display:block\}', '',html)
-html=html.replace('href="skyrim-cinematic.ttf?v=13" download="skyrim-cinematic.ttf"','id="offline-font" href="#" download="skyrim-cinematic.ttf"')
+html=html.replace('href="skyrim-cinematic.ttf?v=14" download="skyrim-cinematic.ttf"','id="offline-font" href="#" download="skyrim-cinematic.ttf"')
 html=re.sub(r'<script type="module" src="host\.mjs\?v=\d+"></script>',lambda _:f'<script type="module">{js}</script>',html)
 html=html.replace('href="preview.png"','href="https://github.com/yaosio/wolf3d-ttf/blob/main/dist/preview.png"').replace('href="native.html"','href="https://yaosio.github.io/wolf3d-ttf/dist/native.html"')
 html=re.sub(r'EXPERIMENT \d+','OFFLINE EDITION',html).replace('<a href="sadie-demo-offline.zip" download>OFFLINE ZIP</a>','')
