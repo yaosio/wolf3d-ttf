@@ -49,6 +49,7 @@ with zipfile.ZipFile(DIST/'sadie-demo-offline.zip','w',compression=zipfile.ZIP_D
     z.write(out/'sadie-demo.html','sadie-demo.html')
     z.write(DIST/'skyrim-cinematic.ttf','skyrim-cinematic.ttf')
     z.write(DIST/'soundtrack.ttf','soundtrack.ttf')
+    z.write(ROOT/'HOW-IT-WORKS.md','HOW-IT-WORKS.md')
     z.write(ROOT/'assets'/'DEJAVU-LICENSE.txt','licenses/DEJAVU-LICENSE.txt')
     z.write(VENDOR/'LICENSE','licenses/FreeType-WASM-wrapper-MIT.txt')
     for p in (VENDOR/'dist/licenses').glob('*'):z.write(p,'licenses/'+p.name)

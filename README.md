@@ -13,6 +13,8 @@ The sequence: original studio/title cards with a distressed “NOW WITH OPTIMIZA
 flying dragon and ballistic flames, escape through the ruined
 alley, and a retro parody end card: **Buy Skyrim please**. No player controls.
 
+[Technical explainer: how the graphics and sound run inside TrueType](HOW-IT-WORKS.md)
+
 ## What really runs inside the font
 
 The public cinematic TTF contains title cards, the full 48-second 3D scene, 24 equivalent timed draw-list glyphs, the ending painting, and three static previews. All moving 3D geometry, camera motion, native variable Time-axis
