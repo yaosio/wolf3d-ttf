@@ -55,6 +55,8 @@ Title lettering derives from DejaVu Serif; see assets/DEJAVU-LICENSE.txt.
 Ending art is an original generated parody illustration, vectorized into font
 outlines from assets/ending-art-indexed.png.
 
+Performance: 840 stock FreeType WASM scene loads across 160, 256 and 480 px (40 phase values for each of seven scenes at each resolution) had zero rejected glyphs. At 256 px on the cloud runtime the moving scenes took about 9–24 ms per glyph, while the 64-layer still end card was about 47 ms. The player displays each of the sixteen native fade steps once, then retains the actual rendered end-card bitmap, avoiding unnecessary repeated rasterization. This is clock scheduling and display caching only; the font computes all fades. See experiments/benchmark_cinematic_wasm.mjs.
+
 ## Native audio proof of concept
 
 [Play the font-synthesized test tone](https://yaosio.github.io/wolf3d-ttf/dist/audio-probe.html).

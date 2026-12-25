@@ -34,13 +34,25 @@ function tick(now){
  let time=now-start,code=0,phase=0;
  if(time<duration){
   for(const s of scenes){if(time<s[1]){code=s[0];phase=time/s[1];break;}time-=s[1];}
+  // Still title/end cards have discrete native palette fades. Do not
+  // resynthesize identical bitmap frames; request one glyph for each fade
+  // level and retain its actual rendered bitmap between clock samples.
+  if(code===0xE108||code===0xE109){
+   const end=phase>.5,progress=Math.min(phase,1-phase);
+   const level=Math.min(16,Math.floor(progress/.24*16));
+   const stamp=level===16?.5:(level+.5)*.24/16;
+   phase=end?1-stamp:stamp;
+  }else if(code===0xE10E){
+   const level=Math.min(16,Math.floor(phase/.17*16));
+   phase=level===16?1:(level+.5)*.17/16;
+  }
   const key=code+':'+Math.floor(phase*1024);
   if(key!==last){
    try{draw(code,phase);caption.textContent=rendererLabel;}
    catch(error){caption.textContent=rendererLabel+' • one frame rejected; continuing';console.warn('Rejected native glyph',code.toString(16),phase,size,error);}
    last=key;
   }
- }else if(!finished){try{draw(0xE10E,1);}catch(e){console.warn(e);}caption.textContent=rendererLabel+' • cinematic ended';finished=true;}
+ }else if(!finished){if(last!==0xE10E+':1024')try{draw(0xE10E,1);}catch(e){console.warn(e);}caption.textContent=rendererLabel+' • cinematic ended';finished=true;}
  requestAnimationFrame(tick);
 }
 stage.classList.add('loaded');requestAnimationFrame(tick);
