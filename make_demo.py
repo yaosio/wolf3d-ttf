@@ -362,6 +362,10 @@ for i,(_,_,quads) in enumerate(cart_groups):
 from cinematic_models import town,dragon,burning_town,escape
 town_models=town()
 cinematic_scenes={"liveHelgen":town_models,"liveDragon":town_models+burning_town()+dragon(),"liveEscape":escape()}
+from continuous_models import continuous,pose as continuous_pose
+cart_palette=['#536B9B','#ECF4FF','#B5CCD8','#304D3D','#97866D','#684D32','#274F3E','#518D5A','#573B26','#A77B4C','#37343E','#4C586C','#758DA2','#E1B78C','#705037','#302C31','#FFF7CB']
+continuous_groups=continuous(cart_groups,cart_palette)
+cinematic_scenes['liveContinuous']=[g[:4] for g in continuous_groups]
 scene_first=cart_first+len(cart_groups)
 scene_meshes={};scene_defs=[]
 for scene,models in cinematic_scenes.items():
@@ -604,6 +608,50 @@ for fn,quads in scene_defs:
     for q in quads:
         p.moveTo((20,20));p.lineTo((21,20));p.lineTo((21,21));p.lineTo((20,21));p.closePath()
     glyphs[f'meshScene{fn}']=p.glyph()
+# Shared native interpolation. Eight channels of 258 world-space control values.
+pose_base=4112;pose_stride=258
+pose_fn=scene_first+len(scene_defs)
+f+=push(pose_fn)+op('FDEF')+wr(6190)
+f+=set_(6191,add(r(6190),r(19)))
+f+=set_(6192,add(r(19),push(1))+r(6190)+op('ADD'))
+f+=add(r(6191)+op('RS'),mul(sub(r(6192)+op('RS'),r(6191)+op('RS')),r(6193)))+op('ENDF')
+def pose_value(i):return push(pose_base+pose_stride*i,pose_fn)+op('CALL')
+def continuous_glyph(motion,quads,lo,hi):
+    fn=scene_meshes[tuple(quads)];base=f'meshScene{fn}';p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
+    a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
+    a+=set_(19,mul(r(18)+op('FLOOR'),push(1)))+set_(6193,sub(r(18),r(18)+op('FLOOR')))
+    a+=r(18)+push(round(lo*16384))+op('GTEQ')+r(18)+push(round(hi*16384))+op('LTEQ')+op('AND')+op('IF')
+    for i,j in ((1556,0),(1557,1),(1558,2),(0,3),(1,4),(2,5),(3,6)):a+=set_(i,pose_value(j))
+    a+=set_(17,push(320))+set_(3495,push(0))+set_(3510,push(0))
+    if motion=='caption':
+        for i,v in ((1556,0),(1557,0),(1558,0),(0,64),(1,0),(2,64),(3,0),(17,0)):a+=set_(i,push(v))
+    if motion=='cart':
+        for i,v in ((3510,1),(3511,64),(3512,0),(3513,0),(3514,0),(3516,64)):a+=set_(i,push(v))
+        a+=set_(3515,pose_value(7))+set_(3513,mul(sub(r(18),push(6554))+push(0)+op('MAX'),push(3))+push(60)+op('MIN'))
+    if motion in ('dragon','wingL','wingR'):
+        for i,v in ((3510,1),(3511,64),(3512,0),(3516,64)):a+=set_(i,push(v))
+        # Fly overhead left to right; native time controls position and wing rotation.
+        a+=set_(3513,sub(div(mul(sub(r(18),push(8847)),push(680)),push(5243)),push(340)))
+        a+=set_(3514,add(push(245),mul(wave(scale(r(19),2)),push(18))))
+        a+=set_(3515,sub(push(1510),div(mul(sub(r(18),push(8847)),push(160)),push(5243))))
+        if motion in ('wingL','wingR'):
+            a+=set_(3511,add(r(19),push(3600))+op('RS'))+set_(3512,add(r(19),push(3856))+op('RS')+(op('NEG') if motion=='wingR' else []))
+    if motion.startswith('particle'):
+        i=int(motion[8:]);birth=round((.60+i*.004)*16384)
+        # Age in Q6 seconds over a 48-second take. Ballistic displacement
+        # v*t + a*t^2/2, with downward gravity; source is dragon's moving mouth.
+        a+=set_(6194,div(mul(sub(r(18),push(birth)),push(3072)),push(16384)))
+        a+=set_(6195,mul(r(6194),r(6194)))
+        a+=r(6194)+push(190)+op('LTEQ')+op('IF')
+        for j,v in ((3510,1),(3511,64),(3512,0),(3516,64)):a+=set_(j,push(v))
+        x0=round((birth-8847)*680/5243-340);z0=round(1510-(birth-8847)*160/5243-130)
+        a+=set_(3513,add(push(x0),mul(r(6194),push((i%5-2)*13))))
+        a+=set_(3514,sub(sub(push(242),mul(r(6194),push(18))),mul(r(6195),push(28)))+push(-88)+op('MAX'))
+        a+=set_(3515,sub(push(z0),mul(r(6194),push(90+i%4*16))))
+        a+=set_(3516,add(push(42),mul(r(6194),push(10)))+push(80)+op('MIN'))
+    a+=set_(4,op('MPPEM'))+push(fn)+op('CALL')
+    if motion.startswith('particle'):a+=op('EIF')
+    a+=op('EIF');g.program=make_program(a);return g
 def scene_glyph(scene,motion,quads):
     fn=scene_meshes[tuple(quads)];base=f'meshScene{fn}';p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
     a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
@@ -638,6 +686,23 @@ def scene_glyph(scene,motion,quads):
     else:a+=push(fn)+op('CALL')
     g.program=make_program(a);return g
 for scene,models in cinematic_scenes.items():
+    if scene=='liveContinuous':
+        glyphs[scene]=TTGlyphPen(None).glyph();colr[scene]=[]
+        for i,(name,motion,color,quads,lo,hi) in enumerate(continuous_groups):
+            if color not in new_colors:new_colors[color]=scene_color_base+len(screen_palette);screen_palette.append(color)
+            lname=f'{scene}.color{i}';glyphs[lname]=continuous_glyph(motion,quads,lo,hi);colr[scene].append((lname,new_colors[color]))
+        for j in range(16):
+            # Native open/close fade on the continuous take, not a scene cut.
+            p=TTGlyphPen(None);p.moveTo((0,0));p.lineTo((1,0));p.lineTo((1,1));p.lineTo((0,1));p.closePath();g=p.glyph()
+            a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)+set_(4,op('MPPEM'))
+            a+=set_(18,r(18)+sub(push(16384),r(18))+op('MIN'))
+            low=round(16384*.065*j/16);high=round(16384*.065*(j+1)/16)
+            a+=r(18)+push(low)+op('GTEQ')+r(18)+push(high)+op('LT')+op('AND')+op('IF')
+            for axis,signs in ((1,(0,1,1,0)),(0,(0,0,1,1))):
+                a+=[f'SVTCA[{axis}]']
+                for k,sign in enumerate(signs):a+=push(k)+(scale(r(4),64) if sign else push(0))+op('SCFS')
+            a+=op('EIF');g.program=make_program(a);name=f'continuousFade{j}';glyphs[name]=g;colr[scene].append((name,26+len(cart_groups)+j))
+        continue
     glyphs[scene]=scene_glyph(scene,models[0][1],models[0][3]);colr[scene]=[]
     for i,(name,motion,color,quads) in enumerate(models):
         if color not in new_colors:
@@ -686,7 +751,7 @@ glyphs['liveEnding']=TTGlyphPen(None).glyph();colr['liveEnding']=end_layers+[(f'
 names=list(glyphs)
 fb=FontBuilder(1024,isTTF=True)
 fb.setupGlyphOrder(names)
-fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'cartPreview',0xE108:'liveStudio',0xE109:'liveSkyrim',ord('#'):'studioPreview',ord('$'):'skyrimPreview',0xE10B:'liveHelgen',0xE10C:'liveDragon',0xE10D:'liveEscape',0xE10E:'liveEnding'})
+fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'cartPreview',0xE108:'liveStudio',0xE109:'liveSkyrim',ord('#'):'studioPreview',ord('$'):'skyrimPreview',0xE10B:'liveHelgen',0xE10C:'liveDragon',0xE10D:'liveEscape',0xE10E:'liveEnding',0xE10F:'liveContinuous'})
 fb.setupGlyf(glyphs)
 from fontTools.colorLib.builder import buildCOLR,buildCPAL
 fb.font['COLR']=buildCOLR(colr,version=0,glyphMap=fb.font.getReverseGlyphMap())
@@ -714,10 +779,12 @@ for i,pose in enumerate(camera_track):
 for i in range(256):
     a=.65*sin(tau*3*i/256)
     pr+=set_(3600+i,push(round(64*cos(a))))+set_(3856+i,push(round(64*sin(a))))
+for i in range(258):
+    for j,v in enumerate(continuous_pose(min(i,256)/256)):pr+=set_(pose_base+pose_stride*j+i,push(v))
 prep=newTable('prep');prep.program=make_program(pr);fb.font['prep']=prep
 fb.setupMaxp()
 fp=newTable('fpgm');fp.program=make_program(f);fb.font['fpgm']=fp
-maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=4112;maxp.maxFunctionDefs=scene_first+len(scene_defs);maxp.maxSizeOfInstructions=8192
+maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=6200;maxp.maxFunctionDefs=scene_first+len(scene_defs)+1;maxp.maxSizeOfInstructions=8192
 # Grid fitting on for all font sizes.
 from fontTools.ttLib.tables._g_a_s_p import table__g_a_s_p
 gasp=newTable('gasp');gasp.gaspRange={65535:0x000F};fb.font['gasp']=gasp

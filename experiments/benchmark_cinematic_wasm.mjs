@@ -4,7 +4,7 @@ const ft=await init({wasmBinary:fs.readFileSync(new URL('../node_modules/@zkl233
 const f=ft.newFace(fs.readFileSync(process.argv[2]));const m=ft.module,p=m._malloc(4);
 let failures=[];for(const size of [160,256,480]){
  f.setPixelSize(size);
- for(const ch of [0xe108,0xe109,0xe107,0xe10b,0xe10c,0xe10d,0xe10e]){
+ for(const ch of [0xe108,0xe109,0xe10f,0xe10e]){
   let t=performance.now();
   for(let i=0;i<40;i++){
     m.setValue(p,Math.round((i+.419)*65536/40),'i32');m.ccall('FT_Set_Var_Design_Coordinates','number',['number','number','number'],[f.ptr,1,p]);

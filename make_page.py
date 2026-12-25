@@ -1,10 +1,10 @@
 """Generate a pure CSS sequence of native variable-font glyphs (no JS)."""
 from pathlib import Path
 root=Path(__file__).parent
-scenes=[(0,4,0xe108),(4,9,0xe109),(9,21,0xe107),(21,32,0xe10b),(32,44,0xe10c),(44,56,0xe10d),(56,62,0xe10e)]
+scenes=[(0,4,0xe108),(4,9,0xe109),(9,57,0xe10f),(57,63,0xe10e)]
 s=[];p=[]
 for a,b,ch in scenes:
-    start=a*100/62;end=b*100/62
+    start=a*100/63;end=b*100/63
     s.append(f'{start:.7f}%{{content:"{chr(ch)}"}}')
     p.append(f'{start:.7f}%{{font-variation-settings:"TIME" 0}}')
     p.append(f'{end-.000001:.7f}%{{font-variation-settings:"TIME" 1}}')
@@ -17,5 +17,5 @@ text=re.sub(r'/\* NATIVE_TIMELINE_START \*/.*?/\* NATIVE_TIMELINE_END \*/','',te
 # Remove any earlier unmarked generated keys from prototype builds.
 text=re.sub(r'@keyframes sceneSelect\{.*?\}@keyframes phase\{.*?\}(?=</style>)','',text,flags=re.S)
 text=text.replace('</style>','/* NATIVE_TIMELINE_START */'+keys+'/* NATIVE_TIMELINE_END */</style>');main.write_text(text)
-native='''<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Special Font Edition — native hinting viewer</title><style>@font-face{font-family:Sadie;src:url(skyrim-cinematic.ttf?v=11) format("truetype")}body{background:#000;color:#c4d5e1;font:14px monospace;text-align:center;padding:1em}.glyph{font:normal min(92vw,80vh)/1 Sadie;animation:phase 62s linear 1 forwards}.glyph:before{content:"";animation:sceneSelect 62s step-end 1 forwards}a{color:#d4b47b}'''+keys+'''</style><h1>SKYRIM / SPECIAL FONT EDITION</h1><div>UNOFFICIAL PARODY — PURE NATIVE FONT VIEWER</div><div class=glyph></div><p>This viewer uses only CSS to select the scene glyph and supply its Time axis. Browser must execute native TrueType hints. <a href="index.html">Portable FreeType viewer</a></p>'''
+native='''<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Special Font Edition — native hinting viewer</title><style>@font-face{font-family:Sadie;src:url(skyrim-cinematic.ttf?v=13) format("truetype")}body{background:#000;color:#c4d5e1;font:14px monospace;text-align:center;padding:1em}.glyph{font:normal min(92vw,80vh)/1 Sadie;animation:phase 63s linear 1 forwards}.glyph:before{content:"";animation:sceneSelect 63s step-end 1 forwards}a{color:#d4b47b}'''+keys+'''</style><h1>SKYRIM / SPECIAL FONT EDITION</h1><div>UNOFFICIAL PARODY — PURE NATIVE FONT VIEWER</div><div class=glyph></div><p>This viewer uses only CSS to select the scene glyph and supply its Time axis. Browser must execute native TrueType hints. <a href="index.html">Portable FreeType viewer</a></p>'''
 (root/'dist'/'native.html').write_text(native)

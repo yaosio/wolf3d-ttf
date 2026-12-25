@@ -2,17 +2,17 @@
 // The character code and a normalized scene clock are the only font inputs.
 import initFreeType from 'https://cdn.jsdelivr.net/npm/@zkl2333/freetype-wasm@2.14.3/dist/index.mjs';
 const stage=document.querySelector('.stage'),display=document.querySelector('#raster'),caption=document.querySelector('#renderer-status');
-const ft=await initFreeType(),face=ft.newFace(new Uint8Array(await (await fetch('./skyrim-cinematic.ttf?v=11')).arrayBuffer()));
+const ft=await initFreeType(),face=ft.newFace(new Uint8Array(await (await fetch('./skyrim-cinematic.ttf?v=13')).arrayBuffer()));
 const rendererLabel='FreeType '+ft.version().join('.')+' • native TrueType bytecode • bitmap transport only';
 caption.textContent=rendererLabel;
 const ctx=display.getContext('2d'),m=ft.module,axis=m._malloc(4);
-const scenes=[[0xE108,4000],[0xE109,5000],[0xE107,12000],[0xE10B,11000],[0xE10C,12000],[0xE10D,12000],[0xE10E,6000]];
+const scenes=[[0xE108,4000],[0xE109,5000],[0xE10F,48000],[0xE10E,6000]];
 const duration=scenes.reduce((sum,s)=>sum+s[1],0);
 let start=performance.now(),last='',size=0,finished=false;
 function resize(){
  const screen=Math.floor(Math.min(stage.clientWidth,stage.clientHeight)*.98);
  size=Math.min(screen,Number(document.querySelector('#quality').value));
- if(size<1)return;display.style.width=screen+'px';display.width=display.height=size;face.setPixelSize(size);last='';
+ if(size<1)return;display.style.width=screen+'px';display.width=display.height=size;face.setPixelSize(size);last='';finished=false;
 }
 resize();new ResizeObserver(resize).observe(stage);
 document.querySelector('#quality').addEventListener('change',resize);

@@ -5,7 +5,7 @@ from fontTools.ttLib import TTFont
 root=Path(__file__).parent
 a=freetype.Face(str(root/'dist'/'sadie-demo.ttf'))
 b=freetype.Face(str(root/'dist'/'skyrim-cinematic.ttf'))
-scenes=(0xe108,0xe109,0xe107,0xe10b,0xe10c,0xe10d,0xe10e)
+scenes=(0xe108,0xe109,0xe10f,0xe10e)
 assert set(TTFont(root/'dist'/'skyrim-cinematic.ttf').getBestCmap()) == set(scenes)|{ord('@'),ord('#'),ord('$')}
 flags=freetype.FT_LOAD_COLOR|freetype.FT_LOAD_RENDER|freetype.FT_LOAD_NO_AUTOHINT|freetype.FT_LOAD_PEDANTIC
 for f in(a,b):f.set_pixel_sizes(256,256)
