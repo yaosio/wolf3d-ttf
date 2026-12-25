@@ -1,39 +1,44 @@
-"""Bundle the exact TTF and unmodified pinned FreeType artifacts into one HTML.
-Run npm install first, or point to an already unpacked freetype-wasm package.
-This bundler changes import URLs only; no interpretation or rendering code.
+"""Bundle the exact TTF and pinned stock FreeType assets into one offline HTML.
+Run npm install first, or pass the unpacked freetype-wasm package directory.
+Only imports/data delivery are changed, not the interpreter or graphics.
 """
-import base64, json, sys, zipfile
+import base64, gzip, json, sys, zipfile
 from pathlib import Path
 ROOT=Path(__file__).parent
 DIST=ROOT/'dist'
 VENDOR=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'node_modules/@zkl2333/freetype-wasm'
-def b64(path):return base64.b64encode(path.read_bytes()).decode()
+def packed(path):return base64.b64encode(gzip.compress(path.read_bytes(),mtime=0)).decode()
 def literal(path):return json.dumps(path.read_text())
-font=b64(DIST/'sadie-demo.ttf')
+font=packed(DIST/'sadie-demo.ttf')
 js=(DIST/'host.mjs').read_text()
 start=js.index('import initFreeType')
 end=js.index('\n',start)
 bootstrap=f'''const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const unpack=async s=>new Uint8Array(await new Response(new Blob([bytes(s)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 const moduleURL=s=>URL.createObjectURL(new Blob([s],{{type:'text/javascript'}}));
 const vmURL=moduleURL({literal(VENDOR/'dist/freetype.mjs')});
 const offsetsURL=moduleURL({literal(VENDOR/'dist/offsets.mjs')});
 const wrapper={literal(VENDOR/'dist/index.mjs')}.replace('"./offsets.mjs"',JSON.stringify(offsetsURL)).replace('"./freetype.mjs"',JSON.stringify(vmURL));
 const initFreeType=(await import(moduleURL(wrapper))).default;
-const embeddedWasm=bytes({json.dumps(b64(VENDOR/'dist/freetype.wasm'))});
-const embeddedFont=bytes({json.dumps(font)});
+const embeddedWasm=await unpack({json.dumps(packed(VENDOR/'dist/freetype.wasm'))});
+const embeddedFont=await unpack({json.dumps(font)});
+const fontURL=URL.createObjectURL(new Blob([embeddedFont],{{type:'font/ttf'}}));
+const fontStyle=document.createElement('style');fontStyle.textContent='@font-face{{font-family:Sadie;src:url('+fontURL+')}}';document.head.append(fontStyle);
+document.querySelector('#offline-font').href=fontURL;
 '''
 js=js[:start]+bootstrap+js[end:]
 js=js.replace('await initFreeType()','await initFreeType({wasmBinary:embeddedWasm})')
 js=js.replace("new Uint8Array(await (await fetch('./sadie-demo.ttf?v=6')).arrayBuffer())","embeddedFont")
 html=(DIST/'index.html').read_text()
-html=html.replace("url(sadie-demo.ttf?v=6)",f"url(data:font/ttf;base64,{font})")
-html=html.replace('href="sadie-demo.ttf" download',f'href="data:font/ttf;base64,{font}" download="sadie-demo.ttf"')
+html=html.replace('@font-face{font-family:Sadie;src:url(sadie-demo.ttf?v=6) format("truetype");font-display:block}','')
+html=html.replace('href="sadie-demo.ttf" download','id="offline-font" href="#" download="sadie-demo.ttf"')
 html=html.replace('<script type="module" src="host.mjs?v=6"></script>',f'<script type="module">{js}</script>')
 html=html.replace('href="preview.png"','href="https://github.com/yaosio/wolf3d-ttf/blob/main/dist/preview.png"').replace('href="native.html"','href="https://yaosio.github.io/wolf3d-ttf/dist/native.html"')
 html=html.replace('EXPERIMENT 005','OFFLINE EDITION').replace('<a href="sadie-demo-offline.zip" download>OFFLINE ZIP</a>','')
 html=html.replace('</body>','<p>Bundled font renderer: FreeType 2.14.3. Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved.</p></body>')
 out=ROOT/'offline';out.mkdir(exist_ok=True)
 (out/'sadie-demo.html').write_text(html)
+(DIST/'sadie-demo-offline.html').write_text(html)
 with zipfile.ZipFile(DIST/'sadie-demo-offline.zip','w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     z.write(out/'sadie-demo.html','sadie-demo.html')
     z.write(DIST/'sadie-demo.ttf','sadie-demo.ttf')
