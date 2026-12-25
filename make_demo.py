@@ -247,7 +247,7 @@ for i,quads in enumerate(cube_layers):
 cart_groups=[]
 def group(name,motion):
     cart_groups.append((name,motion,[]));return cart_groups[-1][2]
-mountain=group("mountain","world");grass=group("grass","world");road=group("road","world")
+mountain=group("mountain","world");snow=group("snow","world");snowShade=group("snowShade","world");grass=group("grass","world");road=group("road","world")
 bark=group("bark","world");pineDark=group("pineDark","world");pineLight=group("pineLight","world")
 woodDark=group("woodDark","cart");woodLight=group("woodLight","cart");iron=group("iron","cart")
 coat=group("coat","cart");coatLight=group("coatLight","cart");skin=group("skin","cart")
@@ -264,33 +264,44 @@ def box(cx,cy,cz,hx,hy,hz,dst,shade=None,tiles=1):
                 a=-hu+2*hu*k/tiles;b=-hv+2*hv*j/tiles;aa=a+2*hu/tiles;bb=b+2*hv/tiles
                 g=shade if shade is not None and ((j+k)%2 or n[1]<0) else dst
                 quad_to(g,pt(a,b),pt(aa,b),pt(aa,bb),pt(a,bb))
-# Far mountain silhouettes, road and forest floor.
+# Dominant original, stylized snowy mountain behind the crossed cart,
+# evoking a tall fantasy peak without using any original game assets.
 for i in range(13):
-    x=-660+i*110;z=1450+(i%3)*45;top=130+((i*73)%180)
-    quad_to(mountain,(x-100,-100,z),(x-35,top,z),(x+105,-100,z),(x+105,-100,z))
-for z0 in range(-20,1260,90):
-    z1=z0+90
-    for a,b,dst in ((-450,-65,grass),(-65,65,road),(65,450,grass)):
-        quad_to(dst,(a,-94,z0),(a,-94,z1),(b,-94,z1),(b,-94,z0))
-# Conical pine canopies on the two sides of the road.
+    x=-900+i*190;z=1800+(i%3)*45;top=160+((i*73)%230)
+    quad_to(mountain,(x-180,-100,z),(x-30,top,z),(x+185,-100,z),(x+185,-100,z))
+z=1550
+quad_to(mountain,(-500,-90,z),(40,740,z),(690,-90,z),(690,-90,z))
+quad_to(snowShade,(-180,395,z-2),(40,740,z-2),(210,460,z-2),(155,490,z-2))
+quad_to(snow, (40,740,z-3),(360,360,z-3),(120,510,z-3),(20,500,z-3))
+# Cart travels along world X: road and trees slide laterally behind the man.
+for x0 in range(-900,1440,120):
+    x1=x0+120
+    for a,b,dst in ((-300,-75,grass),(-75,75,road),(75,750,grass)):
+        quad_to(dst,(x0,-94,a),(x0,-94,b),(x1,-94,b),(x1,-94,a))
 rr=random.Random(1337)
-for j in range(10):
-    for side in (-1,1):
-        xx=side*(110+rr.randrange(0,100));zz=80+j*116+rr.randrange(-25,26);h=rr.randrange(100,200)
+for j in range(17):
+    for row in range(2):
+        xx=-840+j*130+rr.randrange(-20,21);zz=220+row*240+rr.randrange(-25,26);h=rr.randrange(100,175)
         box(xx,-65,zz,8,30,8,bark)
         for lev in range(3):
-            y=-55+lev*h//4;w=55-lev*12;apex=(xx,y+h//2,zz)
+            y=-55+lev*h//4;w=48-lev*10;apex=(xx,y+h//2,zz)
             corners=[(xx-w,y,zz-w),(xx+w,y,zz-w),(xx+w,y,zz+w),(xx-w,y,zz+w)]
             for k in range(4):
                 dst=pineDark if (k+lev)%2 else pineLight
                 quad_to(dst,corners[k],apex,corners[(k+1)%4],corners[(k+1)%4])
-# Cart floor, wooden bench and sides, attached to camera.
-box(0,-99,-25,95,8,122,woodDark,woodLight,2)
-box(0,-58,55,90,8,26,woodDark,woodLight,2)
+# Sideways view across the cart: the long plank rails run left to right.
+box(0,-99,-25,146,8,88,woodDark,woodLight,3)
+# Long opposite bench and rail behind the traveler.
+box(0,-58,48,135,8,25,woodDark,woodLight,3)
+for yy in (-46,-16):
+    box(0,yy,66,144,6,5,woodDark,woodLight,3)
+for xx in (-138,-70,70,138):
+    box(xx,-47,66,7,40,7,woodDark)
+# Near edge is low and close to the viewer.
+box(0,-92,-110,146,8,5,woodLight,woodDark,3)
 for side in (-1,1):
-    box(side*92,-48,-25,6,12,120,woodDark,woodLight,3)
-    box(side*92,-21,-25,5,6,120,woodLight)
-    for zz in (-125,-25,85):box(side*92,-56,zz,7,30,7,woodDark)
+    box(side*142,-48,-25,6,12,88,woodDark,woodLight,2)
+    box(side*142,-21,-25,5,6,88,woodLight)
 # A seated low-poly traveler facing the viewer, with simple hands and boots.
 box(0,-5,-15,29,36,15,coat,coatLight,2)
 box(-21,-53,-36,13,17,30,coat)
@@ -307,6 +318,10 @@ box(0,79,-14,23,6,20,hair)
 box(-20,65,-8,5,15,16,hair);box(20,65,-8,5,15,16,hair)
 box(-8,60,-34,4,2,1,eyes);box(8,60,-34,4,2,1,eyes)
 box(0,45,-34,7,2,1,eyes)
+# Seat the traveler across the cart, facing the viewer.
+for dst in (coat,coatLight,skin,hair,eyes,iron):
+    for i,q in enumerate(dst):
+        dst[i]=tuple((x+12,y,z+38) for x,y,z in q)
 # Original subtitle as small quad lettering included in the font geometry.
 letters.update({
 'H':["#...#","#...#","#...#","#####","#...#","#...#","#...#"],
@@ -317,15 +332,20 @@ letters.update({
 'U':["#...#","#...#","#...#","#...#","#...#","#...#",".###."],
 'R':["####.","#...#","#...#","####.","#.#..","#..#.","#...#"],
 })
-msg="YOU ARE A FONT";step=1.5
-for i,ch in enumerate(msg):
-    if ch==' ':continue
-    for j,line in enumerate(letters[ch]):
-        for k,cell in enumerate(line):
-            if cell=='#':
-                a=round((i*6+k-(len(msg)*6-1)/2)*step);b=round(-67+(6-j)*step)
-                # front-facing (-z normal), pushed close to the camera
-                quad_to(caption,(a,b,-150),(a,b+2,-150),(a+2,b+2,-150),(a+2,b,-150))
+letters.update({
+",":[".....",".....",".....",".....",".....","..#..",".#..."],
+"'":["..#..","..#..",".#...",".....",".....",".....","....."],
+".":[".....",".....",".....",".....",".....",".....","..#.."],
+})
+for msg,step,baseY in (("HEY YOU,",1.6,-49),("YOU'RE FINALLY A FONT...",1.15,-66)):
+    for i,ch in enumerate(msg):
+        if ch==' ':continue
+        for j,line in enumerate(letters[ch]):
+            for k,cell in enumerate(line):
+                if cell=='#':
+                    a=round((i*6+k-(len(msg)*6-1)/2)*step);b=round(baseY+(6-j)*step)
+                    w=max(1,round(step))
+                    quad_to(caption,(a,b,-150),(a,b+w,-150),(a+w,b+w,-150),(a+w,b,-150))
 cart_first=quad_fn+7
 for i,(_,_,quads) in enumerate(cart_groups):
     f+=push(cart_first+i)+op('FDEF')
@@ -451,11 +471,12 @@ def cart_glyph(i):
     a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
     a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
     for j,v in enumerate((64,0,64,0)):a+=set_(j,push(v))
-    for j in (1556,1557):a+=set_(j,push(0))
+    a+=set_(1556,div(mul(r(18),push(620)),push(16384)) if motion=='world' else push(0))
+    a+=set_(1557,push(0))
     a+=set_(1558,mul(add(r(19),push(276))+op('RS'),push(5)))
     # First part moves toward the forest. At t≈0.73 the colored quads fly outward/deep.
     a+=set_(3495,mul(sub(r(18),push(11960))+push(0)+op('MAX'),push(5)))
-    a+=set_(17,div(mul(r(18),push(500)),push(16384)) if motion=='world' else push(0))
+    a+=set_(17,push(0))
     a+=set_(4,op('MPPEM'))+push(cart_first+i)+op('CALL')
     g.program=make_program(a);return g
 for i,(_,_,quads) in enumerate(cart_groups):
@@ -463,19 +484,34 @@ for i,(_,_,quads) in enumerate(cart_groups):
     for q in quads:
         p.moveTo((20,20));p.lineTo((21,20));p.lineTo((21,21));p.lineTo((20,21));p.closePath()
     glyphs[f'meshCart{i}']=p.glyph()
-glyphs['liveCart']=cart_glyph(9);colr['liveCart']=[]
+glyphs['liveCart']=cart_glyph(next(i for i,g in enumerate(cart_groups) if g[0]=='coat'));colr['liveCart']=[]
 for i in range(len(cart_groups)):
     name=f'liveCart.color{i}';glyphs[name]=cart_glyph(i);colr['liveCart'].append((name,26+i))
+# Native fade-in via 16 opacity layers. A layer's alpha is a normal CPAL
+# color; its native hint program activates the full-screen quad only during
+# its own time interval. It is the font, not the host, doing the fade.
+glyphs['cartPreview']=cart_glyph(next(i for i,g in enumerate(cart_groups) if g[0]=='coat'));colr['cartPreview']=list(colr['liveCart'])
+for j in range(16):
+    p=TTGlyphPen(None);p.moveTo((0,0));p.lineTo((1,0));p.lineTo((1,1));p.lineTo((0,1));p.closePath()
+    g=p.glyph()
+    a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)+set_(4,op('MPPEM'))
+    low=round(16384*.17*j/16);high=round(16384*.17*(j+1)/16)
+    a+=r(18)+push(low)+op('GTEQ')+r(18)+push(high)+op('LT')+op('AND')+op('IF')
+    for i,signs in ((1,(0,1,1,0)),(0,(0,0,1,1))):
+        a+=[f'SVTCA[{i}]']
+        for k,sign in enumerate(signs):a+=push(k)+(scale(r(4),64) if sign else push(0))+op('SCFS')
+    a+=op('EIF');g.program=make_program(a)
+    name=f'fade{j}';glyphs[name]=g;colr['liveCart'].append((name,26+len(cart_groups)+j))
 names=list(glyphs)
 fb=FontBuilder(1024,isTTF=True)
 fb.setupGlyphOrder(names)
-fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'liveCart'})
+fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'cartPreview'})
 fb.setupGlyf(glyphs)
 from fontTools.colorLib.builder import buildCOLR,buildCPAL
 fb.font['COLR']=buildCOLR(colr,version=0,glyphMap=fb.font.getReverseGlyphMap())
-palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB','#0E5782','#7CF4F5','#9C1979','#FF98D8','#AF6E0E','#FFDA75','#536B9B','#304D3D','#97866D','#684D32','#274F3E','#518D5A','#573B26','#A77B4C','#37343E','#4C586C','#758DA2','#E1B78C','#705037','#302C31','#FFF7CB']
+palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB','#0E5782','#7CF4F5','#9C1979','#FF98D8','#AF6E0E','#FFDA75','#536B9B','#ECF4FF','#B5CCD8','#304D3D','#97866D','#684D32','#274F3E','#518D5A','#573B26','#A77B4C','#37343E','#4C586C','#758DA2','#E1B78C','#705037','#302C31','#FFF7CB']
 def rgba(h):return tuple(int(h[i:i+2],16)/255 for i in (1,3,5))+(1,)
-fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]])
+fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]+[(0,0,0,1-j/16) for j in range(16)]])
 fb.setupHorizontalMetrics({n:(1024,0) for n in names})
 fb.setupHorizontalHeader(ascent=1024,descent=0)
 fb.setupNameTable({'familyName':'Sadie Demoscene','styleName':'Regular','uniqueFontIdentifier':'SadieDemosceneNative1','fullName':'Sadie Demoscene','psName':'SadieDemoscene'})
@@ -500,5 +536,7 @@ maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=3501;maxp.maxFunct
 # Grid fitting on for all font sizes.
 from fontTools.ttLib.tables._g_a_s_p import table__g_a_s_p
 gasp=newTable('gasp');gasp.gaspRange={65535:0x000F};fb.font['gasp']=gasp
+fb.font.recalcTimestamp=False
+fb.font['head'].created=fb.font['head'].modified=3880992000
 fb.save(OUT/'sadie-demo.ttf')
 print(OUT/'sadie-demo.ttf', (OUT/'sadie-demo.ttf').stat().st_size)
