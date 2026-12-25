@@ -2,7 +2,7 @@
 // The character code and a normalized scene clock are the only font inputs.
 import initFreeType from 'https://cdn.jsdelivr.net/npm/@zkl2333/freetype-wasm@2.14.3/dist/index.mjs';
 const stage=document.querySelector('.stage'),display=document.querySelector('#raster'),caption=document.querySelector('#renderer-status');
-const ft=await initFreeType(),face=ft.newFace(new Uint8Array(await (await fetch('./skyrim-cinematic.ttf?v=16')).arrayBuffer()));
+const ft=await initFreeType(),face=ft.newFace(new Uint8Array(await (await fetch('./skyrim-cinematic.ttf?v=17')).arrayBuffer()));
 const rendererLabel='FreeType '+ft.version().join('.')+' • native TrueType bytecode • bitmap transport only';
 caption.textContent=rendererLabel;
 const ctx=display.getContext('2d'),m=ft.module,axis=m._malloc(4);
@@ -16,7 +16,58 @@ function resize(){
 }
 resize();new ResizeObserver(resize).observe(stage);
 document.querySelector('#quality').addEventListener('change',resize);
-document.querySelector('#resume').addEventListener('click',()=>{start=performance.now();last='';finished=false;});
+const soundButton=document.querySelector('#sound-play'),soundStatus=document.querySelector('#sound-status');
+let audioContext=null,audioBuffer=null,audioSource=null,audioStart=0,audioBusy=false;
+function stopSound(){
+ if(audioSource){try{audioSource.stop();}catch{}audioSource.disconnect();audioSource=null;}
+}
+async function fetchSoundBank(){
+ const response=await fetch('./soundtrack.ttf?v=17');
+ if(!response.ok)throw Error('Sound bank unavailable ('+response.status+')');
+ return new Uint8Array(await response.arrayBuffer());
+}
+async function synthesize(){
+ const sampleRate=22050,sampleCount=sampleRate*63,blockSize=512;
+ const bank=ft.newFace(await fetchSoundBank());bank.setPixelSize(128);
+ const p=m._malloc(4),buffer=audioContext.createBuffer(1,sampleCount,sampleRate),pcm=buffer.getChannelData(0);
+ const begin=performance.now(),blocks=Math.ceil(sampleCount/blockSize);
+ try{
+  for(let b=0;b<blocks;b++){
+   // Only pass the next block number into the font. No audio synthesis in JS.
+   m.setValue(p,b*4,'i32');
+   if(m.ccall('FT_Set_Var_Design_Coordinates','number',['number','number','number'],[bank.ptr,1,p]))throw Error('Audio TIME axis rejected');
+   bank.loadGlyph({char:0xe200,flags:32768|128,render:false});
+   const slot=m.getValue(bank.ptr+ft.offsets.FT_FaceRec.glyph,'i32'),outline=slot+108;
+   const n=m.getValue(outline+2,'i16'),pts=m.getValue(outline+4,'i32');
+   if(n!==blockSize)throw Error('Unexpected PCM outline size '+n);
+   for(let i=0;i<n&&b*blockSize+i<pcm.length;i++){
+    const sample=m.getValue(pts+i*8+4,'i32');
+    if(Math.abs(sample)>4096)throw Error('PCM sample out of range');
+    pcm[b*blockSize+i]=sample/4096;
+   }
+   if(b%32===0){soundStatus.textContent='Synthesizing native font audio · '+Math.floor(100*b/blocks)+'%';await new Promise(resolve=>setTimeout(resolve,0));}
+  }
+ }finally{m._free(p);bank.destroy();}
+ soundStatus.textContent='Native score ready · '+sampleCount.toLocaleString()+' samples in '+((performance.now()-begin)/1000).toFixed(1)+' s';
+ return buffer;
+}
+soundButton.disabled=false;
+soundButton.addEventListener('click',async()=>{
+ if(audioBusy)return;
+ audioBusy=true;soundButton.disabled=true;document.querySelector('#resume').disabled=true;
+ stopSound();soundStatus.textContent='Preparing native font soundtrack…';
+ try{
+  audioContext??=new AudioContext();
+  await audioContext.resume();
+  audioBuffer??=await synthesize();
+  const source=audioContext.createBufferSource();source.buffer=audioBuffer;source.connect(audioContext.destination);
+  audioSource=source;audioStart=audioContext.currentTime+.08;
+  source.start(audioStart);start=performance.now();last='';finished=false;
+  soundStatus.textContent='Playing original native TrueType soundtrack.';
+ }catch(e){stopSound();soundStatus.textContent='Audio unavailable: '+e.message;console.warn('Native soundtrack error',e);start=performance.now();last='';finished=false;}
+ finally{audioBusy=false;soundButton.disabled=false;document.querySelector('#resume').disabled=false;}
+});
+document.querySelector('#resume').addEventListener('click',()=>{stopSound();start=performance.now();last='';finished=false;soundStatus.textContent='Silent playback · tap Play with sound for native audio.';});
 function draw(code,phase){
  m.setValue(axis,Math.round(phase*65536),'i32');
  if(m.ccall('FT_Set_Var_Design_Coordinates','number',['number','number','number'],[face.ptr,1,axis]))throw Error('TIME axis rejected');
@@ -33,7 +84,8 @@ function draw(code,phase){
  ctx.putImageData(pixels,g.bitmapLeft,size-g.bitmapTop);
 }
 function tick(now){
- let time=now-start,code=0,phase=0;
+ if(audioBusy){requestAnimationFrame(tick);return;}
+ let time=audioSource?Math.max(0,(audioContext.currentTime-audioStart)*1000):now-start,code=0,phase=0;
  if(time<duration){
   for(const s of scenes){if(time<s[1]){code=s[0];phase=time/s[1];break;}time-=s[1];}
   // Still title/end cards have discrete native palette fades. Do not

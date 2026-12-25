@@ -27,6 +27,35 @@ def roof(x,y,z,w,d,h,roofGroup,dark):
     p=(x,y+h,z-d);q=(x,y+h,z+d)
     tri(roofGroup,a,p,b);tri(roofGroup,e,c,q)
     quad(roofGroup,a,e,q,p);quad(dark,b,p,q,c)
+# Keep the crowd outside the dismount corridor. World-space centers.
+TOWN_PEOPLE=((-165,910),(156,960),(-145,1100),(146,1160),(102,1230))
+
+def traveler_head():
+    """A single closed convex head shell, split into skin/hair material
+    patches. No nested overlapping hair boxes or internal faces."""
+    skin=[];hair=[]
+    grid=((-21,-16,16,21),(33,51,73,85),(-32,-24,4))
+    for normal,u,v in AXES:
+        axis=next(i for i in range(3) if normal[i])
+        ui=next(i for i in range(3) if u[i])
+        vi=next(i for i in range(3) if v[i])
+        coords=grid[axis];fixed=coords[-1] if normal[axis]>0 else coords[0]
+        ug=grid[ui][::u[ui]];vg=grid[vi][::v[vi]]
+        for a,b in zip(ug,ug[1:]):
+            for c,d in zip(vg,vg[1:]):
+                def pt(x,y):
+                    q=[0,0,0];q[axis]=fixed;q[ui]=x;q[vi]=y
+                    return tuple(q)
+                q=(pt(a,c),pt(b,c),pt(b,d),pt(a,d))
+                x,y,z=(sum(p[i] for p in q)/4 for i in range(3))
+                # Hairline across the temple/crown, plus sides and back,
+                # all part of the same surface. Eyes remain on the face.
+                covered=(y>=73 or
+                    (y>=51 and ((axis==0 and z>=-24) or
+                                (axis==2 and (normal[2]>0 or abs(x)>16)))))
+                (hair if covered else skin).append(q)
+    return skin,hair
+
 def town(inside=False,include_houses=True):
     groups=[]
     def g(name,motion,color):
@@ -86,7 +115,7 @@ def town(inside=False,include_houses=True):
                 decal(trim,'x',1 if dx>0 else -1,x+dx*1.12,8,z,1,12);decal(trim,'x',1 if dx>0 else -1,x+dx*1.12,8,z,11,1)
             box(x,116,z,4,3,77,roofline)
     # Simple figures in the square: original uniform silhouettes, no game assets.
-    for i,(x,z) in enumerate(((-125,910),(125,960),(-127,1100),(126,1160),(75,1230))):
+    for i,(x,z) in enumerate(TOWN_PEOPLE):
         box(x,-48,z,12,32,9,people)
         box(x,-9,z,10,11,10,faces)
         box(x-8,-82,z,5,12,6,wood);box(x+8,-82,z,5,12,6,wood)

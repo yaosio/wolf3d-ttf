@@ -320,9 +320,9 @@ box(36,-16,-20,10,24,11,coatLight)
 box(-36,-35,-31,9,9,10,skin)
 box(36,-35,-31,9,9,10,skin)
 box(0,35,-15,8,9,8,skin)
-box(0,57,-14,21,24,18,skin,None,2)
-box(0,79,-14,23,6,20,hair)
-box(-20,65,-8,5,15,16,hair);box(20,65,-8,5,15,16,hair)
+from cinematic_models import traveler_head
+face_shell,hair_shell=traveler_head()
+skin.extend(face_shell);hair.extend(hair_shell)
 box(-8,60,-34,4,2,1,eyes);box(8,60,-34,4,2,1,eyes)
 box(0,45,-34,7,2,1,eyes)
 # Seat the traveler across the cart, facing the viewer.

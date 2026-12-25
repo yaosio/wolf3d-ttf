@@ -5,7 +5,7 @@ All artwork, models, native font programs and the parody title design are
 original (with openly licensed DejaVu Serif for lettering). No original game
 assets, screenshots, or game soundtrack are included.
 
-[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=16) ·
+[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=17) ·
 [Download the actual native TrueType font](dist/skyrim-cinematic.ttf) ·
 [Download the offline ZIP](dist/sadie-demo-offline.zip) (unzip and open the HTML)
 
@@ -72,3 +72,27 @@ Audio. The test is an original generic tone, not music from the game.
 
 References: [Microsoft TrueType instruction set](https://learn.microsoft.com/en-us/typography/opentype/spec/tt_instructions),
 [FreeType](https://freetype.org/), pinned [FreeType WASM 2.14.3](https://www.npmjs.com/package/@zkl2333/freetype-wasm/v/2.14.3).
+
+### v17: fixed passenger, clear dismount and native soundtrack
+
+The passenger now has a single closed, outward-facing head shell with separately
+colored hair and skin patches. This avoids intersecting hair boxes that could
+paint on top of the face. The town crowd has been moved out of the dismount
+route. `python verify_passenger.py` checks every edge of the head and the
+continuous native camera's conservative clearance from all five town figures
+(at least 48 world units). The full/optimized renderer still matches all 216
+sampled frames at three resolutions.
+
+The original 63-second score and sound effects are compiled into
+[`soundtrack.ttf`](dist/soundtrack.ttf), a separate native TrueType audio bank.
+The authoring code supplies original notes, oscillator shapes, and effect
+envelopes; the font itself computes every PCM sample using fixed-point
+oscillator phase, gain ramps and mixing. No recorded audio, JavaScript sound
+synthesis or external music is used. The separate bank keeps its audio clock
+from invalidating the graphics interpreter's camera state. Tap **Play with
+sound** to unlock browser audio and restart on the shared audio playback clock.
+The host reads outline coordinates, transports mono PCM (22,050 Hz), and
+requests the corresponding native visual glyph. The first full stock FreeType
+WASM test synthesized 1,389,150 samples in 3.32 seconds on the cloud CPU,
+without leaving the amplitude range or clipping. Device speed varies.
+The offline HTML/ZIP embeds both exact fonts and stock FreeType.
