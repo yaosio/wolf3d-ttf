@@ -15,7 +15,7 @@ OUT.mkdir(exist_ok=True)
 def make_program(asm):
     p=Program(); p.fromAssembly(asm); return p
 def push(*v):
-    return ['PUSHW[ ]', *map(str, v)]
+    return ['NPUSHW[ ]' if len(v)>8 else 'PUSHW[ ]', *map(str, v)]
 def op(name): return [name+'[ ]']
 def rd(i): return push(i)+op('RS')
 def wr(i): return push(i)+op('SWAP')+op('WS')
@@ -32,6 +32,7 @@ x,y,z,p=5,6,7,8
 # FDEF 0: (x y z firstPoint --). Rotation + perspective + square point raster.
 f=push(0)+op('FDEF')
 for i in (p,z,y,x): f+=wr(i)
+for v,cam in ((x,1556),(z,1557),(y,1558)):f+=set_(v,sub(r(v),r(cam)))
 f+=set_(9,add(mul(r(x),r(0)),mul(r(z),r(1))))
 f+=set_(10,sub(mul(r(z),r(0)),mul(r(x),r(1))))
 f+=set_(11,sub(mul(r(y),r(2)),mul(r(10),r(3))))
@@ -95,26 +96,47 @@ letters.update({
  'C':[".####","#....","#....","#....","#....","#....",".####"],
  'Y':["#...#","#...#",".#.#.","..#..","..#..","..#..","..#.."],
 })
+# A complete letter city: 6x6 blocks, intersecting roads, thirty-six
+# independent towers, alternating 90-degree orientations.
 city=[]
-for j in range(7):
-    for side,word in ((-1,"SADIECT"),(1,"TEXTDAY")):
-        c=word[j]
-        for row,line in enumerate(letters[c]):
-            for col,v in enumerate(line):
-                if v=="#":
-                    for depth in (0,18,36):
-                        city.append((side*(120+(j%2)*36)+(col-2)*15,95-row*21,80+j*130+depth))
-# Road lane markers and perspective grid.
-for z in range(20,1080,18):
-    for x in (-85,-3,3,85):
-        city.append((x,-70,z))
+alphabet="SADIETEXTCITYSADIECTEXTDAYSCIETYTEXTDAY"
+for row in range(6):
+    for col in range(6):
+        c=alphabet[row*6+col];cx=(col*2-5)*150;cz=(row*2-5)*150
+        height=23+((row*3+col*7)%4)*3
+        for j,line in enumerate(letters[c]):
+            for k,v in enumerate(line):
+                if v!='#':continue
+                for d in (-24,24):
+                    u=(k-2)*20
+                    xx,zz=(u,d) if (row+col)%2==0 else (d,u)
+                    city.append((cx+xx,105-j*height,cz+zz))
+# Intersecting street lane lines, at y=-70. 
+for road in (-900,-600,-300,0,300,600,900):
+    for q in range(-900,901,60):
+        city.append((road-36,-70,q));city.append((q,-70,road-36))
+        city.append((road+36,-70,q));city.append((q,-70,road+36))
+# Fixed camera track data (position and orientation, never projected pixels).
+# A straight approach, a sweeping 90 degree turn, then a cross-town flight.
+camera_track=[]
+for i in range(256):
+    t=i/255
+    if t<.4:
+        cx=0;cz=-650+510*t/.4; yaw=0
+    elif t<.66:
+        a=(t-.4)/.26*pi/2;cx=140*(1-cos(a));cz=-140+140*sin(a);yaw=-a
+    else:
+        cx=140+560*(t-.66)/.34;cz=0;yaw=-pi/2
+    height=15+20*sin(t*pi)
+    pitch=-.15-.08*sin(t*pi)
+    camera_track.append((round(cx),round(cz),round(height),round(64*cos(yaw)),round(64*sin(yaw)),round(64*cos(pitch)),round(64*sin(pitch))))
 # Put each object's projections into one shared native TrueType subroutine.
 # Frame glyphs contain only camera/rotation inputs, not duplicate geometry code.
 # Material colors are native COLR palette layers. Geometry stays in bytecode.
 # The five bands are object-space/material assignments, not rendered frames.
 torus_layers=[[q for i,q in enumerate(torus) if (i//32)%4==j] for j in range(4)]
 title_layers=[[q for q in title if q[2] in depths] for depths in ((24,12),(0,),(-12,-24))]
-city_layers=[[q for q in city if q[1]==-70],[q for q in city if q[1]!=-70 and q[0]<0],[q for q in city if q[1]!=-70 and q[0]>0]]
+city_layers=[[q for q in city if q[1]==-70],[q for q in city if q[1]!=-70 and (q[0]+q[2])<0],[q for q in city if q[1]!=-70 and (q[0]+q[2])>=0]]
 # Classic starfield and tunnel: static points in 3D; native camera motion.
 import random
 rng=random.Random(42)
@@ -138,27 +160,70 @@ f+=op('ENDF')
 def wave(a):return a+push(wrap_fn)+op('CALL')+push(276)+op('ADD')+op('RS')
 f+=push(pixel_fn)+op('FDEF')
 for i in (8,6,5):f+=wr(i)
-v1=wave(add(scale(r(5),9),r(19)))
-v2=wave(add(scale(r(6),13),scale(r(19),2)))
-v3=wave(add(scale(add(r(5),r(6)),7),r(19)))
+v1=add(r(5),push(3400))+op('RS')
+v2=add(r(6),push(3424))+op('RS')
+v3=add(add(r(5),r(6)),push(3448))+op('RS')
 f+=set_(9,add(add(add(v1,v2),v3),push(192))+push(383)+op('MIN'))
 f+=r(9)+scale(r(17),64)+op('GTEQ')+r(9)+scale(add(r(17),push(1)),64)+op('LT')+op('AND')+op('IF')
 f+=set_(16,div(r(4),push(48)))
 for i,axis in ((14,5),(15,6)):
     f+=set_(i,add(div(mul(r(4),scale(r(axis),64)),push(24)),r(16)))
-f+=op('ELSE')
-for i in (14,15,16):f+=set_(i,push(0))
-f+=op('EIF')
 for ax,center,signs in ((1,14,(-1,1,1,-1)),(0,15,(-1,-1,1,1))):
     f += [f'SVTCA[{ax}]']
     for j,s in enumerate(signs):
         f+=add(r(8),push(j))+(add if s>0 else sub)(r(center),r(16))+op('SCFS')
-f+=op('ENDF')
+f+=op('EIF')+op('ENDF')
 f+=push(plasma_fn)+op('FDEF')
 for yy in range(24):
     for xx in range(24):
         f+=push(xx,yy,4*(24*yy+xx),pixel_fn)+op('CALL')
 f+=op('ENDF')
+# Textured cube: each texel is a native-projected 3D surface quad.
+# Back-face rejection is calculated from projected winding, not in Python.
+proj_fn=plasma_fn+1;quad_fn=proj_fn+1
+x,y,z=5,6,7
+f+=push(proj_fn)+op('FDEF')
+for i in (z,y,x): f+=wr(i)
+for v,cam in ((x,1556),(z,1557),(y,1558)):f+=set_(v,sub(r(v),r(cam)))
+f+=set_(9,add(mul(r(x),r(0)),mul(r(z),r(1))))
+f+=set_(10,sub(mul(r(z),r(0)),mul(r(x),r(1))))
+f+=set_(11,sub(mul(r(y),r(2)),mul(r(10),r(3))))
+f+=set_(12,add(mul(r(y),r(3)),mul(r(10),r(2))))
+f+=set_(13,sub(add(r(12),push(320)),r(17)))
+f+=r(13)+push(70)+op('GT')+op('IF')
+for i,axis in ((14,9),(15,11)):
+    f+=set_(i,project(axis)+push(0)+op('MAX')+scale(r(4),64)+op('MIN'))
+f+=op('ELSE')
+f+=set_(1559,push(0))
+for i in (14,15):f+=set_(i,push(0))
+f+=op('EIF')+op('ENDF')
+f+=push(quad_fn)+op('FDEF')+wr(1560)+set_(1559,push(1))
+for i in reversed(range(4)):
+    f+=push(proj_fn)+op('CALL')+set_(1561+2*i,r(14))+set_(1562+2*i,r(15))
+dx1=sub(r(1563),r(1561));dy1=sub(r(1564),r(1562))
+dx2=sub(r(1565),r(1561));dy2=sub(r(1566),r(1562))
+cross=sub(mul(dx1,dy2),mul(dy1,dx2))
+f+=cross+push(0)+op('LT')+r(1559)+op('AND')+op('IF')
+for axis,j in ((1,1561),(0,1562)):
+    f+=[f'SVTCA[{axis}]']
+    for i in range(4):f+=add(r(1560),push(i))+r(j+2*i)+op('SCFS')
+f+=op('EIF')+op('ENDF')
+# Oppositely oriented faces have different 8x8 cyan/magenta/gold patterns.
+cube_layers=[[] for _ in range(6)]
+axes=[((0,0,1),(1,0,0),(0,1,0),0),((0,0,-1),(1,0,0),(0,-1,0),0),((1,0,0),(0,1,0),(0,0,1),2),((-1,0,0),(0,1,0),(0,0,-1),2),((0,1,0),(0,0,1),(1,0,0),4),((0,-1,0),(0,0,1),(-1,0,0),4)]
+for n,u,v,color in axes:
+    def pos(a,b):return tuple(88*n[i]+a*u[i]+b*v[i] for i in range(3))
+    for yy in range(8):
+        for xx in range(8):
+            a=-88+22*xx;b=-88+22*yy
+            # UV texel color from the actual checker texture, projected at runtime.
+            k=color+(xx+yy)%2
+            cube_layers[k].append((pos(a,b),pos(a+22,b),pos(a+22,b+22),pos(a,b+22)))
+for i,quads in enumerate(cube_layers):
+    f+=push(quad_fn+1+i)+op('FDEF')
+    for j,q in enumerate(quads):
+        f+=push(*[c for p in q for c in p],4*j,quad_fn)+op('CALL')
+    f+=op('ENDF')
 def placeholder(mesh):
     N=len(mesh)
     p=TTGlyphPen(None)
@@ -176,6 +241,7 @@ def glyph(angle=None,mesh=torus,tilt=.66,camera=0,dynamic=None):
     g=p.glyph()
     if angle is not None:
         a=push(4,3)+op('INSTCTRL')
+        for slot in (1556,1557,1558):a+=set_(slot,push(0))
         if dynamic is None:
             for i,v in enumerate((cos(angle),sin(angle),cos(tilt),sin(tilt))):
                 a+=set_(i,push(round(v*64)))
@@ -184,10 +250,17 @@ def glyph(angle=None,mesh=torus,tilt=.66,camera=0,dynamic=None):
             # GETVARIATION is a standard TrueType instruction. The single
             # TIME axis is normalized in F2Dot14. Phase and camera math are
             # performed here, never by the host.
-            a+=op('GETVARIATION')+wr(18)
-            a+=set_(19,mul(r(18),push(1)))
-            a+=set_(19,r(19)+push(255)+op('MIN'))
-            if dynamic in ('city','stars','tunnel'):
+            if dynamic=='worldstatic':
+                a+=set_(19,push(camera))
+            else:
+                a+=op('GETVARIATION')+wr(18)
+                a+=set_(19,mul(r(18),push(1)))
+                a+=set_(19,r(19)+push(255)+op('MIN'))
+            if dynamic in ('worldcity','worldstatic'):
+                for slot,base in zip((1556,1557,1558,0,1,2,3),(1600,1856,2112,2368,2624,2880,3136)):
+                    a+=set_(slot,add(r(19),push(base))+op('RS'))
+                a+=set_(17,push(320))
+            elif dynamic in ('city','stars','tunnel'):
                 for i,v in enumerate((64,0,64,0)):a+=set_(i,push(v))
                 a+=set_(17,div(mul(r(18),push(750)),push(16384)))
             else:
@@ -204,22 +277,23 @@ for i,c in enumerate(chars):
     angle=tau*(i%26)/26
     frames['frame'+c]=(angle,title,.17*sin(angle),0,title_layers,[0,1,2]) if i<26 else (angle,torus,.68+.55*sin(angle),0,torus_layers,[3,4,5,6])
 for i in range(32):
-    frames[f"city{i}"]=(0,city,0,round(i*750/31),city_layers,[7,8,9])
+    frames[f"city{i}"]=(0,city,0,round(i*255/31),city_layers,[7,8,9])
 glyphs={'.notdef':TTGlyphPen(None).glyph(),'space':TTGlyphPen(None).glyph(),'control':glyph(),**{f'mesh{i}':placeholder(m) for i,m in enumerate(objects)}}
 colr={}
 for name,(angle,mesh,tilt,camera,layers,colors) in frames.items():
-    glyphs[name]=glyph(angle,mesh,tilt,camera)
+    scene='worldstatic' if name.startswith('city') else None
+    glyphs[name]=glyph(angle,mesh,tilt,camera,scene)
     colr[name]=[]
     for j,(layer,color) in enumerate(zip(layers,colors)):
         lname=f"{name}.color{j}"
-        glyphs[lname]=glyph(angle,layer,tilt,camera)
+        glyphs[lname]=glyph(angle,layer,tilt,camera,scene)
         colr[name].append((lname,color))
 # 256 angle samples are trigonometric coefficients, not projected frames.
 # Single variable glyph per scene, in addition to fixed stand-alone glyphs.
 for name,mesh,layers,colors,dynamic in (
     ("liveText",title,title_layers,[0,1,2],"title"),
     ("liveTorus",torus,torus_layers,[3,4,5,6],"torus"),
-    ("liveCity",city,city_layers,[7,8,9],"city"),
+    ("liveCity",city,city_layers,[7,8,9],"worldcity"),
     ("liveStars",stars,star_layers,[10,11],"stars"),
     ("liveTunnel",tunnel,tunnel_layers,[12,13],"tunnel"),
 ):
@@ -229,24 +303,49 @@ for name,mesh,layers,colors,dynamic in (
         lname=f"{name}.color{j}"
         glyphs[lname]=glyph(0,layer,0,0,dynamic)
         colr[name].append((lname,color))
-glyphs['meshPlasma']=placeholder([(0,0,0)]*(24*24))
+p=TTGlyphPen(None)
+for i in range(24*24):
+    p.moveTo((20,20));p.lineTo((21,20));p.lineTo((21,21));p.lineTo((20,21));p.closePath()
+glyphs['meshPlasma']=p.glyph()
 def plasma_glyph(layer):
     p=TTGlyphPen({'meshPlasma':None});p.addComponent('meshPlasma',(1,0,0,1,0,0));g=p.glyph()
     a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
     a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
+    # Separate the 2D wave into x, y, and diagonal terms; compute each
+    # of 95 reusable values only once per layer rather than 1728 times.
+    for i in range(24):
+        a+=set_(3400+i,wave(add(push(i*9),r(19))))
+        a+=set_(3424+i,wave(add(push(i*13),scale(r(19),2))))
+    for i in range(47):a+=set_(3448+i,wave(add(push(i*7),r(19))))
     a+=set_(4,op('MPPEM'))+set_(17,push(layer))+push(plasma_fn)+op('CALL')
     g.program=make_program(a);return g
 glyphs['livePlasma']=plasma_glyph(2);colr['livePlasma']=[]
 for i in range(6):
     name=f'livePlasma.color{i}';glyphs[name]=plasma_glyph(i);colr['livePlasma'].append((name,14+i))
+def cube_glyph(layer):
+    base=f'meshCube{layer}';p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
+    a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
+    a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
+    for i,base in enumerate((20,276,1044,1300)):a+=set_(i,add(r(19),push(base))+op('RS'))
+    for i in (17,1556,1557,1558):a+=set_(i,push(0))
+    a+=set_(4,op('MPPEM'))+push(quad_fn+1+layer)+op('CALL')
+    g.program=make_program(a);return g
+for i,quads in enumerate(cube_layers):
+    p=TTGlyphPen(None)
+    for q in quads:
+        p.moveTo((20,20));p.lineTo((21,20));p.lineTo((21,21));p.lineTo((20,21));p.closePath()
+    glyphs[f'meshCube{i}']=p.glyph()
+glyphs['liveCube']=cube_glyph(0);colr['liveCube']=[]
+for i in range(6):
+    name=f'liveCube.color{i}';glyphs[name]=cube_glyph(i);colr['liveCube'].append((name,20+i))
 names=list(glyphs)
 fb=FontBuilder(1024,isTTF=True)
 fb.setupGlyphOrder(names)
-fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma'})
+fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube'})
 fb.setupGlyf(glyphs)
 from fontTools.colorLib.builder import buildCOLR,buildCPAL
 fb.font['COLR']=buildCOLR(colr,version=0,glyphMap=fb.font.getReverseGlyphMap())
-palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB']
+palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB','#0E5782','#7CF4F5','#9C1979','#FF98D8','#AF6E0E','#FFDA75']
 def rgba(h):return tuple(int(h[i:i+2],16)/255 for i in (1,3,5))+(1,)
 fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]])
 fb.setupHorizontalMetrics({n:(1024,0) for n in names})
@@ -263,10 +362,13 @@ for i in range(256):
     t=.17*sin(a);u=.68+.55*sin(a)
     for base,v in zip((20,276,532,788,1044,1300),(cos(a),sin(a),cos(t),sin(t),cos(u),sin(u))):
         pr+=set_(base+i,push(round(v*64)))
+for i,pose in enumerate(camera_track):
+    for base,v in zip((1600,1856,2112,2368,2624,2880,3136),pose):
+        pr+=set_(base+i,push(v))
 prep=newTable('prep');prep.program=make_program(pr);fb.font['prep']=prep
 fb.setupMaxp()
 fp=newTable('fpgm');fp.program=make_program(f);fb.font['fpgm']=fp
-maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=1556;maxp.maxFunctionDefs=plasma_fn+1;maxp.maxSizeOfInstructions=8192
+maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=3495;maxp.maxFunctionDefs=quad_fn+7;maxp.maxSizeOfInstructions=8192
 # Grid fitting on for all font sizes.
 from fontTools.ttLib.tables._g_a_s_p import table__g_a_s_p
 gasp=newTable('gasp');gasp.gaspRange={65535:0x000F};fb.font['gasp']=gasp
