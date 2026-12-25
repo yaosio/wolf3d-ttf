@@ -1,87 +1,46 @@
-// Minimal generic TrueType playback host. No meshes, projection, physics,
-// effect math or generated images. Every frame is rendered from the TTF using
-// the standard FreeType interpreter, then its raster is copied to the screen.
+// Generic cinematic playback: no geometry, camera math, or game logic.
+// The character code and a normalized scene clock are the only font inputs.
 import initFreeType from 'https://cdn.jsdelivr.net/npm/@zkl2333/freetype-wasm@2.14.3/dist/index.mjs';
-const stage=document.querySelector('.stage');
-const display=document.querySelector('#raster');
-const caption=document.querySelector('#renderer-status');
-const input=document.querySelector('#try');
-const ft=await initFreeType();
-const face=ft.newFace(new Uint8Array(await (await fetch('./sadie-demo.ttf?v=9')).arrayBuffer()));
-const rendererLabel='FreeType '+ft.version().join('.')+' • native TTF bytecode • bitmap transport only';
+const stage=document.querySelector('.stage'),display=document.querySelector('#raster'),caption=document.querySelector('#renderer-status');
+const ft=await initFreeType(),face=ft.newFace(new Uint8Array(await (await fetch('./skyrim-cinematic.ttf?v=11')).arrayBuffer()));
+const rendererLabel='FreeType '+ft.version().join('.')+' • native TrueType bytecode • bitmap transport only';
 caption.textContent=rendererLabel;
-const ctx=display.getContext('2d');
-const m=ft.module,axis=m._malloc(4);
-function setTime(phase){
-  m.setValue(axis,Math.round(phase*65536),'i32');
-  const error=m.ccall('FT_Set_Var_Design_Coordinates','number',['number','number','number'],[face.ptr,1,axis]);
-  if(error)throw new Error('Cannot set font TIME axis: '+error);
-}
-let size=0;
+const ctx=display.getContext('2d'),m=ft.module,axis=m._malloc(4);
+const scenes=[[0xE108,4000],[0xE109,5000],[0xE107,12000],[0xE10B,11000],[0xE10C,12000],[0xE10D,12000],[0xE10E,6000]];
+const duration=scenes.reduce((sum,s)=>sum+s[1],0);
+let start=performance.now(),last='',size=0,finished=false;
 function resize(){
-  const screen=Math.floor(Math.min(stage.clientWidth,stage.clientHeight)*.96);
-  const cap=Number(document.querySelector('#quality')?.value||256);
-  size=Math.min(screen,cap);display.style.width=screen+'px';
-  if(size<1)return;
-  display.width=display.height=size;
-  face.setPixelSize(size);
+ const screen=Math.floor(Math.min(stage.clientWidth,stage.clientHeight)*.98);
+ size=Math.min(screen,Number(document.querySelector('#quality').value));
+ if(size<1)return;display.style.width=screen+'px';display.width=display.height=size;face.setPixelSize(size);last='';
 }
-resize();
-new ResizeObserver(resize).observe(stage);
+resize();new ResizeObserver(resize).observe(stage);
 document.querySelector('#quality').addEventListener('change',resize);
-function draw(ch){
-  if(!size)return;
-  // FT_LOAD_NO_AUTOHINT (32768), FT_LOAD_PEDANTIC (128), FT_LOAD_COLOR (1048576).
-  const g=face.loadGlyph({char:ch.codePointAt(0),flags:32768|128|1048576});
-  ctx.clearRect(0,0,size,size);
-  if(!g.width||!g.rows)return;
-  const pixels=ctx.createImageData(g.width,g.rows);
-  const buf=g.buffer,dst=pixels.data;
-  // Generic raster copy: grayscale -> fixed foreground; BGRA -> RGBA.
-  for(let y=0;y<g.rows;y++)for(let x=0;x<g.width;x++){
-    const src=(g.pitch>=0?y:g.rows-1-y)*Math.abs(g.pitch),j=(y*g.width+x)*4;
-    if(g.pixelMode===7){
-      const i=src+x*4,a=buf[i+3];dst[j]=a?Math.min(255,buf[i+2]*255/a):0;dst[j+1]=a?Math.min(255,buf[i+1]*255/a):0;dst[j+2]=a?Math.min(255,buf[i]*255/a):0;dst[j+3]=a;
-    }else{
-      const a=g.pixelMode===1?((buf[src+(x>>3)]&(128>>(x&7)))?255:0):buf[src+x];dst[j]=154;dst[j+1]=255;dst[j+2]=184;dst[j+3]=a;
-    }
-  }
-  ctx.putImageData(pixels,g.bitmapLeft,size-g.bitmapTop);
+document.querySelector('#resume').addEventListener('click',()=>{start=performance.now();last='';finished=false;});
+function draw(code,phase){
+ m.setValue(axis,Math.round(phase*65536),'i32');
+ if(m.ccall('FT_Set_Var_Design_Coordinates','number',['number','number','number'],[face.ptr,1,axis]))throw Error('TIME axis rejected');
+ const g=face.loadGlyph({char:code,flags:32768|128|1048576});
+ ctx.clearRect(0,0,size,size);if(!g.width||!g.rows)return;
+ const pixels=ctx.createImageData(g.width,g.rows),buf=g.buffer,dst=pixels.data;
+ for(let y=0;y<g.rows;y++)for(let x=0;x<g.width;x++){
+   const row=(g.pitch>=0?y:g.rows-1-y)*Math.abs(g.pitch),j=(y*g.width+x)*4;
+   if(g.pixelMode===7){const i=row+x*4,a=buf[i+3];dst[j]=a?Math.min(255,buf[i+2]*255/a):0;dst[j+1]=a?Math.min(255,buf[i+1]*255/a):0;dst[j+2]=a?Math.min(255,buf[i]*255/a):0;dst[j+3]=a;}
+   else{const a=g.pixelMode===1?((buf[row+(x>>3)]&(128>>(x&7)))?255:0):buf[row+x];dst[j]=dst[j+1]=dst[j+2]=255;dst[j+3]=a;}
+ }
+ ctx.putImageData(pixels,g.bitmapLeft,size-g.bitmapTop);
 }
-let start=performance.now(),last='',manual='',manualStart=0,manualLive=false;
-input.addEventListener('input',()=>{manual=[...input.value].at(-1)||'';manualLive=false;last='';});
-document.querySelector('#resume').addEventListener('click',()=>{manual='';manualLive=false;start=performance.now();last='';});
-document.querySelector('#native-mode').addEventListener('click',()=>{stage.classList.toggle('native');});
-document.querySelectorAll('[data-effect]').forEach(b=>b.addEventListener('click',()=>{manual=String.fromCharCode(Number(b.dataset.effect));manualLive=true;manualStart=performance.now();last='';}));
 function tick(now){
-  const t=(now-start)%49000;
-  let ch=manual,phase=manualLive?((now-manualStart)%5000)/5000:0;
-  if(!ch){
-    if(t<4000){ch='\uE108';phase=t/4000;}
-    else if(t<9000){ch='\uE109';phase=(t-4000)/5000;}
-    else if(t<18000){ch='\uE107';phase=(t-9000)/9000;}
-    else if(t<23000){ch='\uE100';phase=(t-18000)/5000;}
-    else if(t<27000){ch='\uE101';phase=(t-23000)/4000;}
-    else if(t<32000){ch='\uE102';phase=(t-27000)/5000;}
-    else if(t<36000){ch='\uE105';phase=(t-32000)/4000;}
-    else if(t<40000){ch='\uE104';phase=(t-36000)/4000;}
-    else if(t<44000){ch='\uE103';phase=(t-40000)/4000;}
-    else {ch='\uE106';phase=(t-44000)/5000;}
-  }
-  stage.classList.toggle('playing',!!ch);
-  const key=ch+':'+Math.floor(phase*1024);
+ let time=now-start,code=0,phase=0;
+ if(time<duration){
+  for(const s of scenes){if(time<s[1]){code=s[0];phase=time/s[1];break;}time-=s[1];}
+  const key=code+':'+Math.floor(phase*1024);
   if(key!==last){
-    try {
-      if(ch){setTime(phase);draw(ch);}else ctx.clearRect(0,0,size,size);
-      caption.textContent=rendererLabel;
-    } catch(error) {
-      // A rejected frame must not halt the timeline or bypass pedantic checks.
-      caption.textContent=rendererLabel+' • renderer rejected one frame; continuing';
-      console.warn('Rejected native glyph',ch.codePointAt(0).toString(16),phase,size,error);
-    }
-    last=key;
+   try{draw(code,phase);caption.textContent=rendererLabel;}
+   catch(error){caption.textContent=rendererLabel+' • one frame rejected; continuing';console.warn('Rejected native glyph',code.toString(16),phase,size,error);}
+   last=key;
   }
-  requestAnimationFrame(tick);
+ }else if(!finished){try{draw(0xE10E,1);}catch(e){console.warn(e);}caption.textContent=rendererLabel+' • cinematic ended';finished=true;}
+ requestAnimationFrame(tick);
 }
-stage.classList.add('loaded');
-requestAnimationFrame(tick);
+stage.classList.add('loaded');requestAnimationFrame(tick);

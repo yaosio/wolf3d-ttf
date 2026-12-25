@@ -184,6 +184,13 @@ proj_fn=plasma_fn+1;quad_fn=proj_fn+1
 x,y,z=5,6,7
 f+=push(proj_fn)+op('FDEF')
 for i in (z,y,x): f+=wr(i)
+f+=r(3510)+op('IF')
+for v in (x,y,z):f+=set_(v,mul(r(v),r(3516)))
+f+=set_(3517,sub(mul(r(x),r(3511)),mul(r(y),r(3512))))
+f+=set_(y,add(mul(r(x),r(3512)),mul(r(y),r(3511))))
+f+=set_(x,r(3517))
+for v,offset in ((x,3513),(y,3514),(z,3515)):f+=set_(v,add(r(v),r(offset)))
+f+=op('EIF')
 for v,frag in ((x,3496),(y,3497),(z,3498)):f+=set_(v,add(r(v),r(frag)))
 for v,cam in ((x,1556),(z,1557),(y,1558)):f+=set_(v,sub(r(v),r(cam)))
 f+=set_(9,add(mul(r(x),r(0)),mul(r(z),r(1))))
@@ -351,6 +358,20 @@ for i,(_,_,quads) in enumerate(cart_groups):
     f+=push(cart_first+i)+op('FDEF')
     for j,q in enumerate(quads):f+=push(*[c for pp in q for c in pp],4*j,quad_fn)+op('CALL')
     f+=op('ENDF')
+# A scripted cinematic using the exact same native polygon projector.
+from cinematic_models import town,dragon,burning_town,escape
+town_models=town()
+cinematic_scenes={"liveHelgen":town_models,"liveDragon":town_models+burning_town()+dragon(),"liveEscape":escape()}
+scene_first=cart_first+len(cart_groups)
+scene_meshes={};scene_defs=[]
+for scene,models in cinematic_scenes.items():
+    for name,motion,color,quads in models:
+        key=tuple(quads)
+        if key in scene_meshes:continue
+        fn=scene_first+len(scene_defs);scene_meshes[key]=fn;scene_defs.append((fn,quads))
+        f+=push(fn)+op('FDEF')
+        for j,q in enumerate(quads):f+=push(*[c for pp in q for c in pp],4*j,quad_fn)+op('CALL')
+        f+=op('ENDF')
 def placeholder(mesh):
     N=len(mesh)
     p=TTGlyphPen(None)
@@ -454,7 +475,7 @@ def cube_glyph(layer):
     a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
     a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
     for i,base in enumerate((20,276,1044,1300)):a+=set_(i,add(r(19),push(base))+op('RS'))
-    for i in (17,1556,1557,1558,3495):a+=set_(i,push(0))
+    for i in (17,1556,1557,1558,3495,3510):a+=set_(i,push(0))
     a+=set_(4,op('MPPEM'))+push(quad_fn+1+layer)+op('CALL')
     g.program=make_program(a);return g
 for i,quads in enumerate(cube_layers):
@@ -471,11 +492,11 @@ def cart_glyph(i):
     a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
     a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
     for j,v in enumerate((64,0,64,0)):a+=set_(j,push(v))
-    a+=set_(1556,div(mul(r(18),push(620)),push(16384)) if motion=='world' else push(0))
+    a+=set_(1556,sub(push(0),div(mul(r(18),push(620)),push(16384))) if motion=='world' else push(0))
     a+=set_(1557,push(0))
     a+=set_(1558,mul(add(r(19),push(276))+op('RS'),push(5)))
     # First part moves toward the forest. At t≈0.73 the colored quads fly outward/deep.
-    a+=set_(3495,mul(sub(r(18),push(11960))+push(0)+op('MAX'),push(5)))
+    a+=set_(3495,mul(sub(r(18),push(11960))+push(0)+op('MAX'),push(5)))+set_(3510,push(0))
     a+=set_(17,push(0))
     a+=set_(4,op('MPPEM'))+push(cart_first+i)+op('CALL')
     g.program=make_program(a);return g
@@ -575,18 +596,105 @@ for j in range(16):
         for k,sign in enumerate(signs):a+=push(k)+(scale(r(4),64) if sign else push(0))+op('SCFS')
     a+=op('EIF');g.program=make_program(a);name=f'titleFade{j}';glyphs[name]=g
     for target in ("liveStudio","liveSkyrim"):colr[target].append((name,26+len(cart_groups)+j))
+# Both the attack and approach share the original town mesh functions.
+screen_palette=[];new_colors={}
+scene_color_base=26+len(cart_groups)+16+4
+for fn,quads in scene_defs:
+    p=TTGlyphPen(None)
+    for q in quads:
+        p.moveTo((20,20));p.lineTo((21,20));p.lineTo((21,21));p.lineTo((20,21));p.closePath()
+    glyphs[f'meshScene{fn}']=p.glyph()
+def scene_glyph(scene,motion,quads):
+    fn=scene_meshes[tuple(quads)];base=f'meshScene{fn}';p=TTGlyphPen({base:None});p.addComponent(base,(1,0,0,1,0,0));g=p.glyph()
+    a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
+    a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
+    for i,v in enumerate((64,0,64,0)):a+=set_(i,push(v))
+    for i in (1556,1557,3495,3510):a+=set_(i,push(0))
+    a+=set_(1558,mul(add(r(19),push(276))+op('RS'),push(4)))
+    if scene=='liveHelgen':
+        a+=set_(17,div(mul(r(18),push(1100)),push(16384)))
+    elif scene=='liveEscape':
+        a+=set_(17,div(mul(r(18),push(1150)),push(16384)))
+        a+=set_(1556,mul(add(r(19),push(276))+op('RS'),push(12)))
+    else: # Dragon attack in the square. Camera looks slightly upward.
+        a+=set_(17,push(950))+set_(3,push(10))
+        a+=r(18)+push(5700)+op('GT')+op('IF')
+        a+=set_(1556,mul(wave(scale(r(19),3)),push(14)))+set_(1558,mul(wave(scale(r(19),2)),push(9)))+op('EIF')
+        if motion in ('dragon','wingL','wingR','fire'):
+            a+=set_(3510,push(1))+set_(3511,push(64))+set_(3512,push(0))+set_(3516,push(64))
+            a+=set_(3513,sub(div(mul(r(18),push(450)),push(16384)),push(225)))
+            a+=set_(3514,add(push(190),mul(add(r(19),push(276))+op('RS'),push(24))))
+            a+=set_(3515,sub(push(1250),div(mul(r(18),push(160)),push(16384))))
+            if motion in ('wingL','wingR'):
+                a+=set_(3511,add(r(19),push(3600))+op('RS'))
+                a+=set_(3512,add(r(19),push(3856))+op('RS')+(op('NEG') if motion=='wingR' else []))
+            if motion=='fire':
+                # Native time-limited flame growth and decay.
+                lo=mul(sub(r(18),push(4200))+push(0)+op('MAX'),push(1))
+                hi=mul(sub(push(13700),r(18))+push(0)+op('MAX'),push(1))
+                a+=set_(3516,lo+hi+op('MIN')+push(64)+op('MIN'))
+    a+=set_(4,op('MPPEM'))
+    if motion=='burning':a+=r(18)+push(6200)+op('GT')+op('IF')+push(fn)+op('CALL')+op('EIF')
+    else:a+=push(fn)+op('CALL')
+    g.program=make_program(a);return g
+for scene,models in cinematic_scenes.items():
+    glyphs[scene]=scene_glyph(scene,models[0][1],models[0][3]);colr[scene]=[]
+    for i,(name,motion,color,quads) in enumerate(models):
+        if color not in new_colors:
+            new_colors[color]=scene_color_base+len(screen_palette);screen_palette.append(color)
+        lname=f'{scene}.color{i}';glyphs[lname]=scene_glyph(scene,motion,quads);colr[scene].append((lname,new_colors[color]))
+    for j in range(16):colr[scene].append((f'titleFade{j}',26+len(cart_groups)+j))
+# A still end card specifically requested by the user. Original generated
+# pixel-art parody is quantized to indexed colors, then vectorized into actual
+# TrueType contours in COLR palette layers. The host never loads this image.
+from PIL import Image
+art=Image.open(Path(__file__).parent/'assets'/'ending-art-indexed.png')
+assert art.mode=='P'
+aw,ah=art.size;px=art.load();rgb=art.getpalette()
+end_palette=[];end_layers=[]
+end_base=scene_color_base+len(screen_palette)
+def merge_runs(color):
+    active={};rects=[]
+    for yy in range(ah):
+        spans=[];x=0
+        while x<aw:
+            if px[x,yy]!=color:x+=1;continue
+            start=x
+            while x<aw and px[x,yy]==color:x+=1
+            spans.append((start,x))
+        present=set(spans)
+        for span in list(active):
+            if span not in present:
+                rects.append((span[0],active.pop(span),span[1],yy))
+        for span in spans:
+            if span not in active:active[span]=yy
+    for span,y0 in active.items():rects.append((span[0],y0,span[1],ah))
+    return rects
+for color in sorted({v for _,v in art.getcolors()}):
+    p=TTGlyphPen(None)
+    for x0,y0,x1,y1 in merge_runs(color):
+        X0=max(0,round(x0*1024/aw)-1);X1=min(1024,round(x1*1024/aw)+1)
+        Y0=max(0,round((ah-y1)*1024/ah)-1);Y1=min(1024,round((ah-y0)*1024/ah)+1)
+        polygon(p,(X0,Y0),(X1,Y0),(X1,Y1),(X0,Y1))
+    name=f'endColor{color}';glyphs[name]=p.glyph()
+    end_layers.append((name,end_base+len(end_palette)))
+    end_palette.append(tuple(rgb[3*color+i]/255 for i in range(3))+(1,))
+# Caption is ordinary vector typography in the same font, not a bitmap overlay.
+for name,x,y,color in (('endingShadow',112,920,title_base+1),('endingText',110,924,title_base)):
+    p=TTGlyphPen(None);type_to(p,"Buy Skyrim please",660,y,dx=x,tracking=60);glyphs[name]=p.glyph();end_layers.append((name,color))
+glyphs['liveEnding']=TTGlyphPen(None).glyph();colr['liveEnding']=end_layers+[(f'fade{j}',26+len(cart_groups)+j) for j in range(16)]
 names=list(glyphs)
 fb=FontBuilder(1024,isTTF=True)
 fb.setupGlyphOrder(names)
-fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'cartPreview',0xE108:'liveStudio',0xE109:'liveSkyrim',ord('#'):'studioPreview',ord('$'):'skyrimPreview'})
+fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma',0xE106:'liveCube',ord('%'):'liveCube',0xE107:'liveCart',ord('@'):'cartPreview',0xE108:'liveStudio',0xE109:'liveSkyrim',ord('#'):'studioPreview',ord('$'):'skyrimPreview',0xE10B:'liveHelgen',0xE10C:'liveDragon',0xE10D:'liveEscape',0xE10E:'liveEnding'})
 fb.setupGlyf(glyphs)
 from fontTools.colorLib.builder import buildCOLR,buildCPAL
 fb.font['COLR']=buildCOLR(colr,version=0,glyphMap=fb.font.getReverseGlyphMap())
 palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB','#0E5782','#7CF4F5','#9C1979','#FF98D8','#AF6E0E','#FFDA75','#536B9B','#ECF4FF','#B5CCD8','#304D3D','#97866D','#684D32','#274F3E','#518D5A','#573B26','#A77B4C','#37343E','#4C586C','#758DA2','#E1B78C','#705037','#302C31','#FFF7CB']
 def rgba(h):return tuple(int(h[i:i+2],16)/255 for i in (1,3,5))+(1,)
-fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]+[(0,0,0,1-j/16) for j in range(16)]+[rgba(h) for h in ('#E5F1F7','#273142','#B1C8DC','#E4BE77')]])
+fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]+[(0,0,0,1-j/16) for j in range(16)]+[rgba(h) for h in ('#E5F1F7','#273142','#B1C8DC','#E4BE77')]+[rgba(h) for h in screen_palette]+end_palette])
 fixed={n for n in ("studioText","studioLines","titleShadow","titleMain","titleSubtitle","crestDark","crestMetal","crestPeak")}
-fb.setupHorizontalMetrics({n:(1024,fb.font['glyf'][n].xMin if n in fixed else 0) for n in names})
+fb.setupHorizontalMetrics({n:(1024,fb.font['glyf'][n].xMin if n in fixed or n.startswith('endColor') or n in ('endingShadow','endingText') else 0) for n in names})
 fb.setupHorizontalHeader(ascent=1024,descent=0)
 fb.setupNameTable({'familyName':'Sadie Demoscene','styleName':'Regular','uniqueFontIdentifier':'SadieDemosceneNative1','fullName':'Sadie Demoscene','psName':'SadieDemoscene','copyright':'Title lettering derived from DejaVu Serif, copyright (c) 2003 Bitstream, Inc. DejaVu changes public domain. See DEJAVU-LICENSE.txt.','licenseDescription':(Path(__file__).parent/'assets'/'DEJAVU-LICENSE.txt').read_text().split('Files: debian/*')[0]})
 fb.setupOS2(sTypoAscender=1024,sTypoDescender=0,usWinAscent=1024,usWinDescent=0)
@@ -603,10 +711,13 @@ for i in range(256):
 for i,pose in enumerate(camera_track):
     for base,v in zip((1600,1856,2112,2368,2624,2880,3136),pose):
         pr+=set_(base+i,push(v))
+for i in range(256):
+    a=.65*sin(tau*3*i/256)
+    pr+=set_(3600+i,push(round(64*cos(a))))+set_(3856+i,push(round(64*sin(a))))
 prep=newTable('prep');prep.program=make_program(pr);fb.font['prep']=prep
 fb.setupMaxp()
 fp=newTable('fpgm');fp.program=make_program(f);fb.font['fpgm']=fp
-maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=3501;maxp.maxFunctionDefs=cart_first+len(cart_groups);maxp.maxSizeOfInstructions=8192
+maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=4112;maxp.maxFunctionDefs=scene_first+len(scene_defs);maxp.maxSizeOfInstructions=8192
 # Grid fitting on for all font sizes.
 from fontTools.ttLib.tables._g_a_s_p import table__g_a_s_p
 gasp=newTable('gasp');gasp.gaspRange={65535:0x000F};fb.font['gasp']=gasp

@@ -1,34 +1,21 @@
-"""Build the optional CSS-only native browser renderer, no JavaScript."""
+"""Generate a pure CSS sequence of native variable-font glyphs (no JS)."""
 from pathlib import Path
 root=Path(__file__).parent
-scenes=[(0,4,0xE108),(4,9,0xE109),(9,18,0xE107),(18,23,0xE100),(23,27,0xE101),(27,32,0xE102),(32,36,0xE105),(36,40,0xE104),(40,44,0xE103),(44,49,0xE106)]
-selection=[];phase=[]
+scenes=[(0,4,0xe108),(4,9,0xe109),(9,21,0xe107),(21,32,0xe10b),(32,44,0xe10c),(44,56,0xe10d),(56,62,0xe10e)]
+s=[];p=[]
 for a,b,ch in scenes:
-    start=a*100/49;end=b*100/49
-    selection.append(f'{start:.5f}%{{content:"{chr(ch) if ch else ""}"}}')
-    phase.append(f'{start:.5f}%{{font-variation-settings:"TIME" 0}}')
-    phase.append(f'{end-.00001:.5f}%{{font-variation-settings:"TIME" {1 if ch else 0}}}')
-selection.append('100%{content:"'+chr(0xE107)+'"}')
-phase.append('100%{font-variation-settings:"TIME" 1}')
-src='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sadie Demoscene — pure font viewer</title>
-<style>@font-face{font-family:Sadie;src:url(sadie-demo.ttf?v=9) format("truetype")}*{box-sizing:border-box}body{background:#050a0e;color:#9affb8;font-family:monospace;margin:auto;max-width:960px;padding:16px}
-.stage{position:relative;width:100%;height:min(65vw,540px);min-height:280px;display:grid;place-items:center;border:1px solid #245242;background:#070d11}
-.intro,.glyph{position:absolute;text-align:center}.intro{animation:intro 49s linear infinite;font-size:clamp(16px,3vw,29px)}
-.glyph{font:normal min(65vw,480px)/1 Sadie;animation:phase 49s linear infinite}
-.glyph:before{content:"";animation:sceneSelect 49s step-end infinite}
-@keyframes intro{0%,21.42856%{opacity:0}21.42857%,26.19046%{opacity:1}26.19048%,100%{opacity:0}}
-@keyframes sceneSelect{''' + ''.join(selection)+'''}
-@keyframes phase{'''+''.join(phase)+'''}</style><h1>SPECIAL FONT EDITION / PURE FONT VIEWER</h1>
-<div class="stage"><div class=intro></div><div class=glyph></div></div>
-<p>CSS supplies the time axis and selects the glyph. All effect geometry is native TrueType code. If your browser ignores native hinting, use the portable FreeType viewer instead.</p><p><a href="index.html">Portable viewer</a> • <a href="sadie-demo.ttf?v=9" download="sadie-demo.ttf">Download font</a></p></html>'''
-(root/'dist'/'native.html').write_text(src)
-# Keep built-in/native mode in the main viewer on the same clock.
-p=root/'dist'/'index.html';s=p.read_text()
-a=s.index('@keyframes intro');b=s.index('.controls{',a)
-n=src.index('@keyframes intro');m=src.index('</style>',n)
-s=s[:a]+src[n:m]+'\n'+s[b:]
-s=s.replace('.intro{font-size:clamp(14px,3.2vw,29px);animation:intro 17s linear infinite}', '.intro{font-size:clamp(14px,3.2vw,29px);animation:intro 49s linear infinite}')
-s=s.replace('.glyph{font:normal min(65vw,480px)/1 Sadie;animation:visible 17s step-end infinite}', '.glyph{font:normal min(65vw,480px)/1 Sadie;animation:phase 49s linear infinite}')
-s=s.replace('.glyph:before{content:"A";animation:frames 17s step-end infinite}', '.glyph:before{content:"'+chr(0xE107)+'";animation:sceneSelect 49s step-end infinite}')
-s=s.replace('animation:intro 17s linear infinite','animation:intro 49s linear infinite')
-p.write_text(s)
+    start=a*100/62;end=b*100/62
+    s.append(f'{start:.7f}%{{content:"{chr(ch)}"}}')
+    p.append(f'{start:.7f}%{{font-variation-settings:"TIME" 0}}')
+    p.append(f'{end-.000001:.7f}%{{font-variation-settings:"TIME" 1}}')
+s.append('100%{content:"'+chr(0xe10e)+'"}');p.append('100%{font-variation-settings:"TIME" 1}')
+keys='@keyframes sceneSelect{'+''.join(s)+'}@keyframes phase{'+''.join(p)+'}'
+main=root/'dist'/'index.html';text=main.read_text()
+# The same CSS fallback runs if the portable interpreter fails to initialize.
+import re
+text=re.sub(r'/\* NATIVE_TIMELINE_START \*/.*?/\* NATIVE_TIMELINE_END \*/','',text,flags=re.S)
+# Remove any earlier unmarked generated keys from prototype builds.
+text=re.sub(r'@keyframes sceneSelect\{.*?\}@keyframes phase\{.*?\}(?=</style>)','',text,flags=re.S)
+text=text.replace('</style>','/* NATIVE_TIMELINE_START */'+keys+'/* NATIVE_TIMELINE_END */</style>');main.write_text(text)
+native='''<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Special Font Edition — native hinting viewer</title><style>@font-face{font-family:Sadie;src:url(skyrim-cinematic.ttf?v=11) format("truetype")}body{background:#000;color:#c4d5e1;font:14px monospace;text-align:center;padding:1em}.glyph{font:normal min(92vw,80vh)/1 Sadie;animation:phase 62s linear 1 forwards}.glyph:before{content:"";animation:sceneSelect 62s step-end 1 forwards}a{color:#d4b47b}'''+keys+'''</style><h1>SKYRIM / SPECIAL FONT EDITION</h1><div>UNOFFICIAL PARODY — PURE NATIVE FONT VIEWER</div><div class=glyph></div><p>This viewer uses only CSS to select the scene glyph and supply its Time axis. Browser must execute native TrueType hints. <a href="index.html">Portable FreeType viewer</a></p>'''
+(root/'dist'/'native.html').write_text(native)
