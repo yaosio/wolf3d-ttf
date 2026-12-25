@@ -28,7 +28,15 @@ for chars in ('ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz',''.join(
         assert f.glyph.advance.x>0
     first=chars[0]
     assert coords(first,native)==coords(first,native)
-for ch in "Aa1"+chr(0xe01f):
+for ch in ("\ue100","\ue101","\ue102","\ue103","\ue104","\ue105"):
+    frames=[]
+    for i in range(20):
+        f.set_var_design_coords([i/20])
+        frames.append(coords(ch,native))
+    assert len(set(frames))==20
+    print(hex(ord(ch)),"20 distinct TIME-axis samples")
+f.set_var_design_coords([0])
+for ch in "Aa1!*/"+chr(0xe01f):
     f.load_char(ch,native|freetype.FT_LOAD_COLOR|freetype.FT_LOAD_RENDER)
     assert f.glyph.bitmap.pixel_mode==7, 'Expected native COLR bitmap'
 print("Native TrueType verified; sha256",hashlib.sha256(P.read_bytes()).hexdigest())

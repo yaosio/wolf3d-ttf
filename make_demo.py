@@ -115,12 +115,50 @@ for z in range(20,1080,18):
 torus_layers=[[q for i,q in enumerate(torus) if (i//32)%4==j] for j in range(4)]
 title_layers=[[q for q in title if q[2] in depths] for depths in ((24,12),(0,),(-12,-24))]
 city_layers=[[q for q in city if q[1]==-70],[q for q in city if q[1]!=-70 and q[0]<0],[q for q in city if q[1]!=-70 and q[0]>0]]
-objects=[torus,title,city]+torus_layers+title_layers+city_layers
+# Classic starfield and tunnel: static points in 3D; native camera motion.
+import random
+rng=random.Random(42)
+stars=[(rng.randrange(-230,231),rng.randrange(-190,191),rng.randrange(80,1500)) for _ in range(280)]
+star_layers=[stars[::2],stars[1::2]]
+tunnel=[(round(140*cos(tau*i/32)),round(140*sin(tau*i/32)),80+120*j) for j in range(10) for i in range(32)]
+tunnel_layers=[tunnel[::2],tunnel[1::2]]
+objects=[torus,title,city]+torus_layers+title_layers+city_layers+[stars,tunnel]+star_layers+tunnel_layers
 for fn,mesh in enumerate(objects,1):
     f+=push(fn)+op('FDEF')
     for i,(x,y,z) in enumerate(mesh):
         f+=push(x,y,z,i*4,0)+op('CALL')
     f+=op('ENDF')
+# A procedural 24x24 plasma. The wave sums, palette bin selection and
+# raster-cell positions are computed by TrueType instructions for every pixel.
+# There is no stored raster image or per-frame palette data.
+wrap_fn=len(objects)+1; pixel_fn=wrap_fn+1; plasma_fn=pixel_fn+1
+f+=push(wrap_fn)+op('FDEF')
+for _ in range(3):f+=op('DUP')+push(256)+op('GTEQ')+op('IF')+push(256)+op('SUB')+op('EIF')
+f+=op('ENDF')
+def wave(a):return a+push(wrap_fn)+op('CALL')+push(276)+op('ADD')+op('RS')
+f+=push(pixel_fn)+op('FDEF')
+for i in (8,6,5):f+=wr(i)
+v1=wave(add(scale(r(5),9),r(19)))
+v2=wave(add(scale(r(6),13),scale(r(19),2)))
+v3=wave(add(scale(add(r(5),r(6)),7),r(19)))
+f+=set_(9,add(add(add(v1,v2),v3),push(192))+push(383)+op('MIN'))
+f+=r(9)+scale(r(17),64)+op('GTEQ')+r(9)+scale(add(r(17),push(1)),64)+op('LT')+op('AND')+op('IF')
+f+=set_(16,div(r(4),push(48)))
+for i,axis in ((14,5),(15,6)):
+    f+=set_(i,add(div(mul(r(4),scale(r(axis),64)),push(24)),r(16)))
+f+=op('ELSE')
+for i in (14,15,16):f+=set_(i,push(0))
+f+=op('EIF')
+for ax,center,signs in ((1,14,(-1,1,1,-1)),(0,15,(-1,-1,1,1))):
+    f += [f'SVTCA[{ax}]']
+    for j,s in enumerate(signs):
+        f+=add(r(8),push(j))+(add if s>0 else sub)(r(center),r(16))+op('SCFS')
+f+=op('ENDF')
+f+=push(plasma_fn)+op('FDEF')
+for yy in range(24):
+    for xx in range(24):
+        f+=push(xx,yy,4*(24*yy+xx),pixel_fn)+op('CALL')
+f+=op('ENDF')
 def placeholder(mesh):
     N=len(mesh)
     p=TTGlyphPen(None)
@@ -130,7 +168,7 @@ def placeholder(mesh):
         x=20+(i%64)*15; y=20+(i//64)*15
         p.moveTo((x,y)); p.lineTo((x+8,y)); p.lineTo((x+8,y+8)); p.lineTo((x,y+8)); p.closePath()
     return p.glyph()
-def glyph(angle=None,mesh=torus,tilt=.66,camera=0):
+def glyph(angle=None,mesh=torus,tilt=.66,camera=0,dynamic=None):
     if angle is None:return placeholder(mesh)
     base='mesh'+str(objects.index(mesh))
     p=TTGlyphPen({base:None})
@@ -138,10 +176,25 @@ def glyph(angle=None,mesh=torus,tilt=.66,camera=0):
     g=p.glyph()
     if angle is not None:
         a=push(4,3)+op('INSTCTRL')
-        for i,v in enumerate((cos(angle),sin(angle),cos(tilt),sin(tilt))):
-            a+=set_(i,push(round(v*64)))
+        if dynamic is None:
+            for i,v in enumerate((cos(angle),sin(angle),cos(tilt),sin(tilt))):
+                a+=set_(i,push(round(v*64)))
+            a+=set_(17,push(camera))
+        else:
+            # GETVARIATION is a standard TrueType instruction. The single
+            # TIME axis is normalized in F2Dot14. Phase and camera math are
+            # performed here, never by the host.
+            a+=op('GETVARIATION')+wr(18)
+            a+=set_(19,mul(r(18),push(1)))
+            a+=set_(19,r(19)+push(255)+op('MIN'))
+            if dynamic in ('city','stars','tunnel'):
+                for i,v in enumerate((64,0,64,0)):a+=set_(i,push(v))
+                a+=set_(17,div(mul(r(18),push(750)),push(16384)))
+            else:
+                tables=(20,276,532,788) if dynamic=='title' else (20,276,1044,1300)
+                for i,base in enumerate(tables):a+=set_(i,add(r(19),push(base))+op('RS'))
+                a+=set_(17,push(0))
         a+=set_(4,op('MPPEM'))
-        a+=set_(17,push(camera))
         a+=push(objects.index(mesh)+1)+op('CALL')
         g.program=make_program(a)
     return g
@@ -161,14 +214,39 @@ for name,(angle,mesh,tilt,camera,layers,colors) in frames.items():
         lname=f"{name}.color{j}"
         glyphs[lname]=glyph(angle,layer,tilt,camera)
         colr[name].append((lname,color))
+# 256 angle samples are trigonometric coefficients, not projected frames.
+# Single variable glyph per scene, in addition to fixed stand-alone glyphs.
+for name,mesh,layers,colors,dynamic in (
+    ("liveText",title,title_layers,[0,1,2],"title"),
+    ("liveTorus",torus,torus_layers,[3,4,5,6],"torus"),
+    ("liveCity",city,city_layers,[7,8,9],"city"),
+    ("liveStars",stars,star_layers,[10,11],"stars"),
+    ("liveTunnel",tunnel,tunnel_layers,[12,13],"tunnel"),
+):
+    glyphs[name]=glyph(0,mesh,0,0,dynamic)
+    colr[name]=[]
+    for j,(layer,color) in enumerate(zip(layers,colors)):
+        lname=f"{name}.color{j}"
+        glyphs[lname]=glyph(0,layer,0,0,dynamic)
+        colr[name].append((lname,color))
+glyphs['meshPlasma']=placeholder([(0,0,0)]*(24*24))
+def plasma_glyph(layer):
+    p=TTGlyphPen({'meshPlasma':None});p.addComponent('meshPlasma',(1,0,0,1,0,0));g=p.glyph()
+    a=push(4,3)+op('INSTCTRL')+op('GETVARIATION')+wr(18)
+    a+=set_(19,mul(r(18),push(1))+push(255)+op('MIN'))
+    a+=set_(4,op('MPPEM'))+set_(17,push(layer))+push(plasma_fn)+op('CALL')
+    g.program=make_program(a);return g
+glyphs['livePlasma']=plasma_glyph(2);colr['livePlasma']=[]
+for i in range(6):
+    name=f'livePlasma.color{i}';glyphs[name]=plasma_glyph(i);colr['livePlasma'].append((name,14+i))
 names=list(glyphs)
 fb=FontBuilder(1024,isTTF=True)
 fb.setupGlyphOrder(names)
-fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)}})
+fb.setupCharacterMap({32:'space',48:'control',**{ord(c):'frame'+c for c in chars},**{0xE000+i:f'city{i}' for i in range(32)},**{ord(str(i)):f'city{round((i-1)*31/8)}' for i in range(1,10)},0xE100:'liveText',0xE101:'liveTorus',0xE102:'liveCity',0xE104:'liveStars',0xE105:'liveTunnel',ord('*'):'liveStars',ord('/'):'liveTunnel',0xE103:'livePlasma',ord('!'):'livePlasma'})
 fb.setupGlyf(glyphs)
 from fontTools.colorLib.builder import buildCOLR,buildCPAL
 fb.font['COLR']=buildCOLR(colr,version=0,glyphMap=fb.font.getReverseGlyphMap())
-palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E']
+palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB']
 def rgba(h):return tuple(int(h[i:i+2],16)/255 for i in (1,3,5))+(1,)
 fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]])
 fb.setupHorizontalMetrics({n:(1024,0) for n in names})
@@ -176,9 +254,19 @@ fb.setupHorizontalHeader(ascent=1024,descent=0)
 fb.setupNameTable({'familyName':'Sadie Demoscene','styleName':'Regular','uniqueFontIdentifier':'SadieDemosceneNative1','fullName':'Sadie Demoscene','psName':'SadieDemoscene'})
 fb.setupOS2(sTypoAscender=1024,sTypoDescender=0,usWinAscent=1024,usWinDescent=0)
 fb.setupPost()
+fb.setupFvar(axes=[('TIME',0,0,1,'Time')],instances=[])
+# Valid variable font with zero outline deltas: geometry is code, not gvar.
+fb.setupGvar({})
+pr=[]
+for i in range(256):
+    a=tau*i/256
+    t=.17*sin(a);u=.68+.55*sin(a)
+    for base,v in zip((20,276,532,788,1044,1300),(cos(a),sin(a),cos(t),sin(t),cos(u),sin(u))):
+        pr+=set_(base+i,push(round(v*64)))
+prep=newTable('prep');prep.program=make_program(pr);fb.font['prep']=prep
 fb.setupMaxp()
 fp=newTable('fpgm');fp.program=make_program(f);fb.font['fpgm']=fp
-maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=18;maxp.maxFunctionDefs=1+len(objects);maxp.maxSizeOfInstructions=8192
+maxp=fb.font['maxp'];maxp.maxStackElements=32;maxp.maxStorage=1556;maxp.maxFunctionDefs=plasma_fn+1;maxp.maxSizeOfInstructions=8192
 # Grid fitting on for all font sizes.
 from fontTools.ttLib.tables._g_a_s_p import table__g_a_s_p
 gasp=newTable('gasp');gasp.gaspRange={65535:0x000F};fb.font['gasp']=gasp

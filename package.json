@@ -1,0 +1,1 @@
+{"name":"sadie-ttf-demo","private":true,"type":"module","scripts":{"benchmark":"node experiments/benchmark_wasm.mjs dist/sadie-demo.ttf"},"dependencies":{"@zkl2333/freetype-wasm":"2.14.3"}}

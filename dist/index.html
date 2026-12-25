@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sadie Demoscene — a scene inside a font</title>
 <style>
-@font-face{font-family:Sadie;src:url(sadie-demo.ttf?v=3) format("truetype");font-display:block}
+@font-face{font-family:Sadie;src:url(sadie-demo.ttf?v=5) format("truetype");font-display:block}
 *{box-sizing:border-box}body{margin:0;background:#050a0e;color:#9affb8;font-family:ui-monospace,monospace}
 main{max-width:960px;margin:auto;padding:16px}
 header{display:flex;justify-content:space-between;align-items:center;color:#65c88b;font-size:12px;letter-spacing:.16em;padding:12px 0;border-bottom:1px solid #245242}
@@ -97,12 +97,12 @@ header{display:flex;justify-content:space-between;align-items:center;color:#65c8
 99.09375%{content:"";}100%{content:"a"}}
 .controls{display:flex;gap:12px;flex-wrap:wrap;padding:16px 0;font-size:12px}
 a{color:#b7ffec}p{color:#94b6b5;font-size:13px;line-height:1.6}
-input{display:block;width:100%;font:normal 80px/1 Sadie;background:#091519;color:#9affb8;border:1px solid #245242;border-radius:4px;padding:8px}
+input{display:block;width:100%;font:normal 24px/1.5 ui-monospace,monospace;background:#091519;color:#9affb8;border:1px solid #245242;border-radius:4px;padding:8px}
 small{color:#79ab9d}
 </style></head><body><main>
-<header><span>SADIE / TTF DEMOSCENE</span><span>EXPERIMENT 002</span></header>
+<header><span>SADIE / TTF DEMOSCENE</span><span>EXPERIMENT 004</span></header>
 <section class="stage" aria-label="Autoplay 3D font demo"><div class="intro">IN THE BEGINNING,<br>THERE WAS TEXT...</div><div class="glyph" aria-hidden="true"></div><canvas id="raster" aria-label="Native TrueType glyph bitmap"></canvas></section>
 <div id="renderer-status">Loading standard FreeType renderer…</div><div class="controls"><button id="resume">Replay</button><button id="native-mode">Toggle built-in browser rendering</button><a href="sadie-demo.ttf" download>DOWNLOAD TTF</a><a href="https://github.com/yaosio/wolf3d-ttf">SOURCE CODE</a><a href="preview.png">VERIFIED NATIVE RENDER</a><a href="native.html">PURE FONT VIEWER</a></div>
-<p>All 3D geometry is calculated by native TrueType bytecode. The portable browser host calls unmodified FreeType (WASM) to execute and rasterize the font, then copies the returned pixels. It supplies only the clock and character codes, not graphics logic. If your browser disables font hinting, you will see an intentional dot-grid placeholder instead of 3D geometry.</p>
-<label for=try>TYPE GLYPHS MANUALLY (A–Z text, a–z torus, 1–9 city, 0 control)</label><input id=try placeholder="Type A or a" value="" autocapitalize=off spellcheck=false>
-<small>Prototype 02 • independent FreeType verification passed.</small></main><script type="module" src="host.mjs?v=3"></script></body></html>
+<p>All 3D geometry is calculated by native TrueType bytecode. The portable browser host calls unmodified FreeType (WASM) to execute and rasterize the font, then copies the returned pixels. It supplies only the clock and character codes and the Time-axis value, not graphics logic. If your browser disables font hinting, you will see an intentional dot-grid placeholder instead of 3D geometry.</p>
+<label for=try>TYPE GLYPHS MANUALLY (A–Z text, a–z torus, 1–9 city, * stars, / tunnel, ! plasma, 0 control)</label><input id=try placeholder="Type A or a" value="" autocapitalize=off spellcheck=false>
+<small>Prototype 04 • independent FreeType verification passed.</small></main><script type="module" src="host.mjs?v=5"></script></body></html>
