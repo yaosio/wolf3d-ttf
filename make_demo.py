@@ -590,12 +590,51 @@ def crest_peak():
     polygon(p,(543,862),(581,791),(561,806),(549,794),(532,818))
     for x in (420,600):polygon(p,(x,693),(x+12,693),(x+6,706))
     return p.glyph()
+# Crooked, dry rubber-ink stamp on the parody title card. Actual native
+# outline glyphs, not an image or DOM overlay; negative distress dots and
+# irregular interrupted borders give the impression of an under-inked stamp.
+def optimization_stamp():
+    import random,math
+    p=TTGlyphPen(None);holes=TTGlyphPen(None);rng=random.Random(31337)
+    angle=math.radians(11);co=math.cos(angle);si=math.sin(angle)
+    transform=(co,si,-si,co,685,124)
+    ink=TransformPen(p,transform);dry=TransformPen(holes,transform)
+    stampface=TTFont(Path(__file__).parent/'assets'/'stamp-typeface.ttf');ss=stampface.getGlyphSet();cm=stampface.getBestCmap();met=stampface['hmtx'].metrics
+    def stamp_text(text,width,y):
+        seq=[cm[ord(c)] for c in text];track=35;total=sum(met[g][0] for g in seq)+track*(len(seq)-1);sc=width/total;left=-width/2
+        for gn in seq:
+            rec=DecomposingRecordingPen(ss);ss[gn].draw(rec);rec.replay(TransformPen(ink,(sc,0,0,sc,left,y)))
+            left+=sc*(met[gn][0]+track)
+    stamp_text('NOW WITH',220,14);stamp_text('OPTIMIZATION!',405,-43)
+    # Irregular runs of ink along each edge. The right side is light and
+    # frayed, with short ghosts and imperfect corners instead of a clean box.
+    for x0,y0,x1,y1 in ((-232,-64,232,-64),(232,-64,232,64),(232,64,-232,64),(-232,64,-232,-64)):
+        dx=x1-x0;dy=y1-y0;length=math.hypot(dx,dy);nx=-dy/length;ny=dx/length;u=0
+        while u<length:
+            run=min(length-u,rng.uniform(10,30));v=u+run;xx=x0+dx*(u+run/2)/length
+            fade=.65+(.7 if xx<90 else -.25)*(1-abs(xx)/500)
+            if rng.random()<max(.30,min(.96,fade)):
+                w=rng.uniform(3,9)*(1 if xx<90 else .55);j0=rng.uniform(-2.4,2.4);j1=rng.uniform(-2.4,2.4)
+                a=(x0+dx*u/length,y0+dy*u/length);b=(x0+dx*v/length,y0+dy*v/length)
+                polygon(ink,(a[0]+nx*j0,a[1]+ny*j0),(b[0]+nx*j1,b[1]+ny*j1),(b[0]+nx*(j1+w),b[1]+ny*(j1+w)),(a[0]+nx*(j0+w*.7),a[1]+ny*(j0+w*.7)))
+            u=v+rng.uniform(.6,4.5 if xx<90 else 8)
+    # Fine scattered flecks and short dry-brush strokes at the trailing edge.
+    for j in range(92):
+        x=rng.uniform(-237,242);edge=rng.choice((-1,1));y=edge*(65+rng.uniform(-3,8));w=rng.uniform(1.4,7);h=rng.uniform(.6,2.7)
+        polygon(ink,(x,y),(x+w,y+.7),(x+w*.7,y+h),(x+.6,y+h*.8))
+    # Distress the ink with irregular tiny black paper gaps. Kept in the
+    # stamp's own black title-card region, never over the main title.
+    for j in range(210):
+        x=rng.uniform(-223,223);y=rng.uniform(-63,63);w=rng.uniform(1.5,6.5)*(1.4 if x>80 else .8);h=rng.uniform(.7,3.2)
+        polygon(dry,(x,y),(x+w,y+rng.uniform(-1,1)),(x+w*.8,y+h),(x+.7,y+h*.6))
+    return p.glyph(),holes.glyph()
+stamp,stamp_dry=optimization_stamp();glyphs['optimizationStamp']=stamp;glyphs['optimizationStampDry']=stamp_dry
 glyphs.update({"studioText":studio_text(),"studioLines":studio_lines(),
  "titleShadow":special_title(True),"titleMain":special_title(False),
  "titleSubtitle":special_subtitle(),"crestDark":crest_dark(),"crestMetal":crest_metal(),"crestPeak":crest_peak()})
 title_base=26+len(cart_groups)+16
 studio_layers=[("studioText",title_base),("studioLines",title_base+2)]
-skyrim_layers=[("crestDark",title_base+1),("crestMetal",title_base+2),("crestPeak",title_base),("titleShadow",title_base+1),("titleMain",title_base),("titleSubtitle",title_base+3)]
+skyrim_layers=[("crestDark",title_base+1),("crestMetal",title_base+2),("crestPeak",title_base),("titleShadow",title_base+1),("titleMain",title_base),("titleSubtitle",title_base+3),("optimizationStamp",title_base+4),("optimizationStampDry",title_base+5)]
 for name,layers in (("liveStudio",studio_layers),("liveSkyrim",skyrim_layers),("studioPreview",studio_layers),("skyrimPreview",skyrim_layers)):
     glyphs[name]=TTGlyphPen(None).glyph();colr[name]=list(layers)
 # A pulse fade in and out for both title cards. Reuse the cart's palette alpha.
@@ -612,7 +651,7 @@ for j in range(16):
     for target in ("liveStudio","liveSkyrim"):colr[target].append((name,26+len(cart_groups)+j))
 # Both the attack and approach share the original town mesh functions.
 screen_palette=[];new_colors={}
-scene_color_base=26+len(cart_groups)+16+4
+scene_color_base=26+len(cart_groups)+16+6
 for fn,quads,clipped in scene_defs:
     if clipped:
         from fontTools.ttLib.tables._g_l_y_f import Glyph,GlyphCoordinates
@@ -820,8 +859,8 @@ from fontTools.colorLib.builder import buildCOLR,buildCPAL
 fb.font['COLR']=buildCOLR(colr,version=0,glyphMap=fb.font.getReverseGlyphMap())
 palette=['#2D569A','#6CA8EB','#C9FAFF','#EE60C5','#7544ED','#61ABFF','#66FFE0','#41C9F9','#FFB34D','#F35A9E','#D8EBFF','#80A8FC','#C192FF','#45FFCC','#1C0D44','#4B28A6','#B83EAE','#F66F73','#FFD071','#FFFAAB','#0E5782','#7CF4F5','#9C1979','#FF98D8','#AF6E0E','#FFDA75','#536B9B','#ECF4FF','#B5CCD8','#304D3D','#97866D','#684D32','#274F3E','#518D5A','#573B26','#A77B4C','#37343E','#4C586C','#758DA2','#E1B78C','#705037','#302C31','#FFF7CB']
 def rgba(h):return tuple(int(h[i:i+2],16)/255 for i in (1,3,5))+(1,)
-fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]+[(0,0,0,1-j/16) for j in range(16)]+[rgba(h) for h in ('#E5F1F7','#273142','#B1C8DC','#E4BE77')]+[rgba(h) for h in screen_palette]+end_palette])
-fixed={n for n in ("studioText","studioLines","titleShadow","titleMain","titleSubtitle","crestDark","crestMetal","crestPeak")}
+fb.font['CPAL']=buildCPAL([[rgba(h) for h in palette]+[(0,0,0,1-j/16) for j in range(16)]+[rgba(h) for h in ('#E5F1F7','#273142','#B1C8DC','#E4BE77','#C05D49','#000000')]+[rgba(h) for h in screen_palette]+end_palette])
+fixed={n for n in ("studioText","studioLines","titleShadow","titleMain","titleSubtitle","crestDark","crestMetal","crestPeak","optimizationStamp","optimizationStampDry")}
 fb.setupHorizontalMetrics({n:(1024,fb.font['glyf'][n].xMin if n in fixed or n.startswith('endColor') or n in ('endingShadow','endingText') else 0) for n in names})
 fb.setupHorizontalHeader(ascent=1024,descent=0)
 fb.setupNameTable({'familyName':'Sadie Demoscene','styleName':'Regular','uniqueFontIdentifier':'SadieDemosceneNative1','fullName':'Sadie Demoscene','psName':'SadieDemoscene','copyright':'Title lettering derived from DejaVu Serif, copyright (c) 2003 Bitstream, Inc. DejaVu changes public domain. See DEJAVU-LICENSE.txt.','licenseDescription':(Path(__file__).parent/'assets'/'DEJAVU-LICENSE.txt').read_text().split('Files: debian/*')[0]})

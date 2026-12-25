@@ -5,11 +5,11 @@ All artwork, models, native font programs and the parody title design are
 original (with openly licensed DejaVu Serif for lettering). No original game
 assets, screenshots, or game soundtrack are included.
 
-[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=14) ·
+[Watch the 63-second one-take opening cinematic](https://yaosio.github.io/wolf3d-ttf/dist/index.html?v=15) ·
 [Download the actual native TrueType font](dist/skyrim-cinematic.ttf) ·
 [Download the offline ZIP](dist/sadie-demo-offline.zip) (unzip and open the HTML)
 
-The sequence: original studio/title cards, cross-cart ride, snowy peak, a continuous turn towards and through the Helgen gate, dismounting the cart,
+The sequence: original studio/title cards with a distressed “NOW WITH OPTIMIZATION!” ink stamp, cross-cart ride, snowy peak, a continuous turn towards and through the Helgen gate, dismounting the cart,
 flying dragon and ballistic flames, escape through the ruined
 alley, and a retro parody end card: **Buy Skyrim please**. No player controls.
 
@@ -52,7 +52,7 @@ color layers. The previous research demo is preserved in Git history.
 `verify_cinematic.py` independently checks pixel-identical native FreeType
 renders of the development font and public subset at many Time-axis values.
 
-Title lettering derives from DejaVu Serif; see assets/DEJAVU-LICENSE.txt.
+Title lettering derives from DejaVu Serif; the stamp lettering from DejaVu Sans Bold. See assets/DEJAVU-LICENSE.txt. The distressed stamp border and ink gaps are deterministic native vector outlines.
 Ending art is an original generated parody illustration, vectorized into font
 outlines from assets/ending-art-indexed.png.
 
